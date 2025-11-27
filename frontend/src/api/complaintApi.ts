@@ -1,0 +1,85 @@
+import { apiClient } from './client';
+import type {
+  Complaint,
+  ComplaintActivity,
+  ComplaintPayload,
+  ComplaintListResponse,
+  DashboardSummary,
+  ComplaintDetail,
+} from '../types/complaint';
+
+export const getComplaints = async (params?: {
+  page?: number;
+  limit?: number;
+  status?: string;
+  priority?: string;
+}) => {
+  const res = await apiClient.get<ComplaintListResponse>('/complaints', { params });
+  return res.data;
+};
+
+export const getProject = async (id: string) => {
+  const res = await apiClient.get(`/projects/${id}`);
+  return res.data;
+};
+
+// OFFICER features
+export const updateComplaintStatus = async (id: string, status: string) => {
+  const res = await apiClient.patch(`/complaints/${id}/status`, { status });
+  return res.data;
+};
+
+export const addInternalNote = async (id: string, note: string) => {
+  const res = await apiClient.post(`/complaints/${id}/internal-note`, { note });
+  return res.data;
+};
+
+export const assignComplaint = async (id: string, assigneeId: string) => {
+  const res = await apiClient.put(`/complaints/${id}/assign`, { assigneeId });
+  return res.data;
+};
+
+export const getComplaint = async (id: string) => {
+  const res = await apiClient.get<ComplaintDetail>(`/complaints/${id}`);
+  return res.data;
+};
+
+export const createComplaint = async (payload: ComplaintPayload) => {
+  const res = await apiClient.post<Complaint>('/complaints', payload);
+  return res.data;
+};
+
+export const addActivity = async (complaintId: string, payload: { action: string; comment?: string }) => {
+  const res = await apiClient.post<ComplaintActivity>(`/complaints/${complaintId}/activity`, payload);
+  return res.data;
+};
+
+export const updateActivity = async (complaintId: string, activityId: string, comment: string) => {
+  const res = await apiClient.patch<ComplaintActivity>(`/complaints/${complaintId}/activity/${activityId}`, { comment });
+  return res.data;
+};
+
+export const deleteActivity = async (complaintId: string, activityId: string) => {
+  const res = await apiClient.delete(`/complaints/${complaintId}/activity/${activityId}`);
+  return res.data;
+};
+
+export const updateComplaint = async (id: string, payload: Partial<Complaint>) => {
+  const res = await apiClient.put<Complaint>(`/complaints/${id}`, payload);
+  return res.data;
+};
+
+export const getCategories = async () => {
+  const res = await apiClient.get('/categories');
+  return res.data as { id: string; name: string; departmentId?: string; departmentName?: string }[];
+};
+
+export const getDashboardSummary = async () => {
+  const res = await apiClient.get<DashboardSummary>('/dashboard/summary');
+  return res.data;
+};
+
+export const getDashboardByCategory = async () => {
+  const res = await apiClient.get<{ categoryId: string; name: string; total: number }[]>('/dashboard/by-category');
+  return res.data;
+};

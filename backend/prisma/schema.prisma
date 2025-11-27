@@ -1,0 +1,120 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String               @id @default(cuid())
+  name               String
+  email              String?              @unique
+  phoneNumber        String               @unique
+  passwordHash       String?
+  role               Role
+  departmentId       String?
+  department         Department?          @relation(fields: [departmentId], references: [id])
+  projectId          String?
+  complaints         Complaint[]          @relation("UserComplaints")
+  assignedComplaints Complaint[]          @relation("AssignedComplaints")
+  activities         ComplaintActivity[]
+  createdAt          DateTime             @default(now())
+}
+
+model Complaint {
+  id           String              @id @default(cuid())
+  title        String
+  description  String
+  status       Status              @default(OPEN)
+  priority     Priority            @default(MEDIUM)
+  categoryId   String
+  category     ComplaintCategory   @relation(fields: [categoryId], references: [id])
+  createdById  String
+  createdBy    User                @relation("UserComplaints", fields: [createdById], references: [id])
+  departmentId String?
+  department   Department?         @relation(fields: [departmentId], references: [id])
+  projectId    String?
+  assigneeId   String?
+  assignee     User?               @relation("AssignedComplaints", fields: [assigneeId], references: [id])
+  attachments  Attachment[]
+  activities   ComplaintActivity[]
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  @@index([createdById])
+  @@index([assigneeId])
+  @@index([status])
+  @@index([priority])
+  @@index([categoryId])
+  @@index([departmentId])
+  @@index([status, priority])
+  @@index([createdAt])
+  @@index([updatedAt])
+}
+
+model ComplaintCategory {
+  id          String      @id @default(cuid())
+  name        String
+  description String?
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id])
+  complaints  Complaint[]
+
+  @@index([departmentId])
+}
+
+model ComplaintActivity {
+  id            String    @id @default(cuid())
+  complaintId   String
+  complaint     Complaint @relation(fields: [complaintId], references: [id])
+  action        String
+  comment       String?
+  performedById String
+  performedBy   User      @relation(fields: [performedById], references: [id])
+  createdAt     DateTime  @default(now())
+
+  @@index([complaintId])
+  @@index([performedById])
+  @@index([createdAt])
+}
+
+model Attachment {
+  id          String    @id @default(cuid())
+  complaintId String
+  complaint   Complaint @relation(fields: [complaintId], references: [id])
+  fileUrl     String
+  fileType    String
+  createdAt   DateTime  @default(now())
+
+  @@index([complaintId])
+}
+
+enum Role {
+  RESIDENT
+  OFFICER
+  ADMIN
+}
+
+enum Status {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model Department {
+  id          String      @id @default(cuid())
+  name        String      @unique
+  users       User[]
+  categories  ComplaintCategory[]
+  complaints  Complaint[]
+}
