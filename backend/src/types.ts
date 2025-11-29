@@ -7,4 +7,5 @@ export interface AuthUser {
   projectId?: string | null;
   email?: string;
   name?: string;
+  phoneNumber?: string;
 }

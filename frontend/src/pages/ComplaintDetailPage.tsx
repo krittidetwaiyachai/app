@@ -7,6 +7,7 @@ import { formatDate, translatePriority } from '../utils/format';
 import { useState, useRef, useEffect } from 'react';
 import { queryClient } from '../store/queryClient';
 import { useAuth } from '../hooks/useAuth';
+import { ImageGallery } from '../components/ui/ImageGallery';
 
 export const ComplaintDetailPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -20,6 +21,8 @@ export const ComplaintDetailPage = () => {
   const [editingActivityId, setEditingActivityId] = useState<string | null>(null);
   const [editingComment, setEditingComment] = useState('');
   const [deleteConfirm, setDeleteConfirm] = useState<{ activityId: string } | null>(null);
+  const [isGalleryOpen, setIsGalleryOpen] = useState(false);
+  const [galleryIndex, setGalleryIndex] = useState(0);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -27,6 +30,8 @@ export const ComplaintDetailPage = () => {
     queryKey: ['complaint', id],
     queryFn: () => getComplaint(id || ''),
     enabled: !!id,
+    refetchOnMount: true,
+    refetchOnWindowFocus: true,
   });
 
   const mutation = useMutation({
@@ -34,6 +39,9 @@ export const ComplaintDetailPage = () => {
     onSuccess: () => {
       setNote('');
       queryClient.invalidateQueries({ queryKey: ['complaint', id] });
+      queryClient.invalidateQueries({ queryKey: ['complaints'] });
+      queryClient.refetchQueries({ queryKey: ['complaint', id] });
+      queryClient.refetchQueries({ queryKey: ['complaints'] });
     },
   });
 
@@ -41,6 +49,9 @@ export const ComplaintDetailPage = () => {
     mutationFn: (status: string) => updateComplaintStatus(id || '', status),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['complaint', id] });
+      queryClient.invalidateQueries({ queryKey: ['complaints'] });
+      queryClient.refetchQueries({ queryKey: ['complaint', id] });
+      queryClient.refetchQueries({ queryKey: ['complaints'] });
     },
   });
 
@@ -49,6 +60,9 @@ export const ComplaintDetailPage = () => {
     onSuccess: () => {
       setInternalNote('');
       queryClient.invalidateQueries({ queryKey: ['complaint', id] });
+      queryClient.invalidateQueries({ queryKey: ['complaints'] });
+      queryClient.refetchQueries({ queryKey: ['complaint', id] });
+      queryClient.refetchQueries({ queryKey: ['complaints'] });
     },
   });
 
@@ -56,6 +70,9 @@ export const ComplaintDetailPage = () => {
     mutationFn: () => assignComplaint(id || '', user?.id || ''),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['complaint', id] });
+      queryClient.invalidateQueries({ queryKey: ['complaints'] });
+      queryClient.refetchQueries({ queryKey: ['complaint', id] });
+      queryClient.refetchQueries({ queryKey: ['complaints'] });
     },
   });
 
@@ -66,6 +83,9 @@ export const ComplaintDetailPage = () => {
       setEditingActivityId(null);
       setEditingComment('');
       queryClient.invalidateQueries({ queryKey: ['complaint', id] });
+      queryClient.invalidateQueries({ queryKey: ['complaints'] });
+      queryClient.refetchQueries({ queryKey: ['complaint', id] });
+      queryClient.refetchQueries({ queryKey: ['complaints'] });
     },
   });
 
@@ -73,6 +93,9 @@ export const ComplaintDetailPage = () => {
     mutationFn: (activityId: string) => deleteActivity(id || '', activityId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['complaint', id] });
+      queryClient.invalidateQueries({ queryKey: ['complaints'] });
+      queryClient.refetchQueries({ queryKey: ['complaint', id] });
+      queryClient.refetchQueries({ queryKey: ['complaints'] });
     },
   });
 
@@ -159,44 +182,53 @@ export const ComplaintDetailPage = () => {
 
   return (
     <MobileLayout 
-      headerHeight="h-[120px]"
-      contentPaddingTop="pt-[140px]"
+      contentPaddingTop="pt-20"
     >
       {isLoading || !data ? (
         <div className="flex items-center justify-center min-h-[200px]">
           <div className="text-slate-500">กำลังโหลด...</div>
         </div>
       ) : (
-      <div className="space-y-3">
-        <button
-          onClick={() => navigate(-1)}
-          className="mb-4 flex items-center gap-2 text-slate-500 hover:text-brand-navy transition-colors"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
-          </svg>
-          <span className="font-medium">ย้อนกลับ</span>
-        </button>
-        <div className="flex justify-between items-start">
-          <div>
-            <h1 className="text-lg font-semibold">{data.title}</h1>
-            <p className="text-sm text-slate-600">{data.description}</p>
-            <div className="text-[11px] text-slate-500 mt-1">อัปเดต: {formatDate(data.updatedAt)}</div>
+        <div className="w-full px-0">
+        {/* Header Section */}
+        <div className="border-b-2 border-blue-100 bg-gradient-to-r from-blue-50 to-cyan-50 px-6 py-4">
+          <div className="flex items-center gap-3 mb-3">
+            <button
+              onClick={() => navigate(-1)}
+              className="w-10 h-10 flex items-center justify-center rounded-xl bg-white hover:bg-blue-100 text-blue-600 transition-colors shadow-sm"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+              </svg>
+            </button>
+            <div className="flex-1">
+              <h1 className="text-lg font-bold bg-gradient-to-r from-blue-600 to-cyan-600 bg-clip-text text-transparent line-clamp-2">{data.title}</h1>
+            </div>
+            <StatusBadge status={data.status} />
           </div>
-          <StatusBadge status={data.status} />
+          <p className="text-sm text-slate-700 line-clamp-2">{data.description}</p>
+          {data.attachments && data.attachments.length > 0 && (
+            <button
+              onClick={() => {
+                setGalleryIndex(0);
+                setIsGalleryOpen(true);
+              }}
+              className="mt-3 flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-blue-100 to-cyan-100 hover:from-blue-200 hover:to-cyan-200 text-blue-700 rounded-lg text-xs font-medium transition-all shadow-sm"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 3.182l-5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 3.182l-1.409 1.409m-1.5-1.5l-1.409 1.409a2.25 2.25 0 01-3.182-3.182l1.409-1.409M6.75 21H3.375c-.621 0-1.125-.504-1.125-1.125V16.5m13.5 4.5H9.75m-4.5 0V9.75m0 0H6m-2.25 0h2.25M6 9.75H3.375c-.621 0-1.125.504-1.125 1.125v6.75c0 .621.504 1.125 1.125 1.125H6m0 0h2.25m-2.25 0v-6.75m0 6.75v6.75m0 0h2.25m-2.25 0H9.75m0 0v-6.75m0 6.75v6.75m0 0h2.25m-2.25 0H9.75" />
+              </svg>
+              ดูรูปภาพ ({data.attachments.length} รูป)
+            </button>
+          )}
         </div>
+
+        <div className="px-6 py-4 space-y-4">
 
         {/* รายละเอียดผู้แจ้ง - เฉพาะพนักงานขึ้นไป */}
         {isOfficer && (data.createdByName || data.createdBy) && (
-          <div className="bg-gradient-to-br from-purple-50 to-pink-50 border-2 border-purple-200 rounded-2xl p-4 shadow-lg">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="w-8 h-8 bg-purple-600 rounded-lg flex items-center justify-center">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 text-white">
-                  <path fillRule="evenodd" d="M7.5 6a4.5 4.5 0 119 0 4.5 4.5 0 01-9 0zM3.751 20.105a8.25 8.25 0 0116.498 0 .75.75 0 01-.437.695A18.683 18.683 0 0112 22.5c-2.786 0-5.433-.608-7.812-1.7a.75.75 0 01-.437-.695z" clipRule="evenodd" />
-                </svg>
-              </div>
-              <div className="font-bold text-base text-purple-900">รายละเอียดผู้แจ้ง</div>
-            </div>
+          <div className="bg-blue-50 border-l-4 border-blue-500 p-4">
+            <div className="font-bold text-sm text-blue-900 mb-3">รายละเอียดผู้แจ้ง</div>
             <div className="space-y-2 text-sm">
               <div className="flex items-center gap-2">
                 <span className="font-semibold text-slate-700 min-w-[80px]">ชื่อ:</span>
@@ -220,23 +252,15 @@ export const ComplaintDetailPage = () => {
 
         {/* OFFICER Actions */}
         {isOfficer && (
-          <div className="bg-gradient-to-br from-blue-50 to-indigo-50 border-2 border-blue-200 rounded-2xl p-4 shadow-lg space-y-4 relative overflow-visible">
-            {/* Header with icon */}
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 text-white">
-                  <path d="M4.5 6.375a4.125 4.125 0 118.25 0 4.125 4.125 0 01-8.25 0zM14.25 8.625a3.375 3.375 0 116.75 0 3.375 3.375 0 01-6.75 0zM1.5 19.125a7.125 7.125 0 0114.25 0v.003c.001.021.001.042.001.063a.75.75 0 01-.363.684l-1.5.75a.75.75 0 11-.672-1.342l1.5-.75H3.75a.75.75 0 01-.75-.75v-.063zM17.25 19.125l-.75.75a.75.75 0 11-1.342-.672l.75-.75h1.342z" />
-                </svg>
-              </div>
-              <div className="font-bold text-base text-blue-900">การจัดการ (เจ้าหน้าที่)</div>
-            </div>
+          <div className="bg-gradient-to-r from-blue-50 to-cyan-50 border-l-4 border-blue-500 p-4 space-y-4 rounded-xl">
+            <div className="font-bold text-sm bg-gradient-to-r from-blue-600 to-cyan-600 bg-clip-text text-transparent mb-3">การจัดการ (เจ้าหน้าที่)</div>
             
             {/* Self-Assign Button */}
             {!isAssignedToMe && (
               <button
                 onClick={() => assignMutation.mutate()}
                 disabled={assignMutation.isPending}
-                className="w-full rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white py-3 text-sm font-semibold disabled:opacity-50 hover:from-blue-700 hover:to-indigo-700 transition-all shadow-md hover:shadow-lg active:scale-[0.98] flex items-center justify-center gap-2"
+                className="w-full bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white py-3 text-sm font-bold disabled:opacity-50 transition-all rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-blue-500/30"
               >
                 {assignMutation.isPending ? (
                   <>
@@ -315,21 +339,31 @@ export const ComplaintDetailPage = () => {
           </div>
         )}
 
-        <div className="flex flex-wrap gap-2 text-xs">
-          <span className="px-2 py-1 bg-slate-100 rounded-full">ประเภท: {data.category?.name}</span>
-          <span className="px-2 py-1 bg-slate-100 rounded-full">เร่งด่วน: {translatePriority(data.priority)}</span>
-          <span className="px-2 py-1 bg-slate-100 rounded-full">
-            ฝ่าย: {data.departmentName || data.category?.department?.name || '-'}
-          </span>
-          {data.assigneeId && (
-            <span className="px-2 py-1 bg-green-100 text-green-700 rounded-full">
-              ผู้รับผิดชอบ: {isAssignedToMe ? 'ฉัน' : data.assigneeName || data.assignee?.name || data.assigneeId}
-            </span>
-          )}
+        <div className="bg-white border-2 border-slate-200 p-4 rounded-lg">
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <div className="text-xs text-slate-500 mb-1">ประเภท</div>
+              <div className="font-semibold text-slate-900">{data.category?.name}</div>
+            </div>
+            <div>
+              <div className="text-xs text-slate-500 mb-1">เร่งด่วน</div>
+              <div className="font-semibold text-slate-900">{translatePriority(data.priority)}</div>
+            </div>
+            <div className="col-span-2">
+              <div className="text-xs text-slate-500 mb-1">ฝ่าย</div>
+              <div className="font-semibold text-slate-900">{data.departmentName || data.category?.department?.name || '-'}</div>
+            </div>
+            {data.assigneeId && (
+              <div className="col-span-2">
+                <div className="text-xs text-slate-500 mb-1">ผู้รับผิดชอบ</div>
+                <div className="font-semibold bg-gradient-to-r from-blue-600 to-cyan-600 bg-clip-text text-transparent">{isAssignedToMe ? 'ฉัน' : data.assigneeName || data.assignee?.name || data.assigneeId}</div>
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className="bg-white border rounded-xl p-3">
-          <div className="font-semibold mb-2 text-sm">Timeline</div>
+        <div className="bg-white border-2 border-blue-100 rounded-xl p-4 shadow-sm">
+          <div className="font-bold mb-4 text-sm bg-gradient-to-r from-blue-600 to-cyan-600 bg-clip-text text-transparent">Timeline</div>
           <div className="space-y-2">
             {data.activities?.map((act) => {
               const isInternal = act.action === 'internal_note';
@@ -344,8 +378,8 @@ export const ComplaintDetailPage = () => {
               return (
                 <div 
                   key={act.id} 
-                  className={`text-sm rounded-lg p-2 border ${
-                    isInternal ? 'bg-yellow-50 border-yellow-200' : 'bg-slate-50'
+                  className={`text-sm rounded p-3 border-l-4 ${
+                    isInternal ? 'bg-yellow-50 border-yellow-500' : 'bg-white border-slate-300'
                   }`}
                 >
                   <div className="flex justify-between items-start text-xs text-slate-600">
@@ -428,10 +462,10 @@ export const ComplaintDetailPage = () => {
 
         {/* Internal Note (OFFICER only) */}
         {isOfficer && (
-          <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-3 space-y-2">
-            <div className="font-semibold text-sm text-yellow-900">🔒 บันทึกภายใน (เจ้าหน้าที่เท่านั้น)</div>
+          <div className="bg-yellow-50 border-l-4 border-yellow-500 p-4 space-y-3">
+            <div className="font-bold text-sm text-yellow-900">🔒 บันทึกภายใน</div>
             <textarea
-              className="w-full border rounded-lg px-3 py-2 text-sm"
+              className="w-full border-2 border-slate-300 rounded px-3 py-2 text-sm focus:border-yellow-500 focus:ring-2 focus:ring-yellow-200"
               rows={3}
               placeholder="บันทึกภายในที่ลูกค้าไม่เห็น..."
               value={internalNote}
@@ -439,7 +473,7 @@ export const ComplaintDetailPage = () => {
             />
             <button
               onClick={() => internalNoteMutation.mutate()}
-              className="w-full rounded-lg bg-yellow-600 text-white py-2 text-sm disabled:opacity-50 hover:bg-yellow-700 transition-colors"
+              className="w-full bg-yellow-600 hover:bg-yellow-700 text-white py-2.5 text-sm font-semibold disabled:opacity-50 transition-colors rounded"
               disabled={!internalNote || internalNoteMutation.isPending}
             >
               {internalNoteMutation.isPending ? 'กำลังบันทึก...' : 'บันทึกภายใน'}
@@ -449,10 +483,10 @@ export const ComplaintDetailPage = () => {
 
         {/* Public Comment (OFFICER/ADMIN) */}
         {isOfficer && (
-          <div className="bg-white border rounded-xl p-3 space-y-2">
-            <div className="font-semibold text-sm">เพิ่มบันทึก (สาธารณะ)</div>
+          <div className="bg-white border-2 border-slate-200 rounded-lg p-4 space-y-3">
+            <div className="font-bold text-sm text-slate-900">เพิ่มบันทึก (สาธารณะ)</div>
             <textarea
-              className="w-full border rounded-lg px-3 py-2 text-sm"
+              className="w-full border-2 border-slate-300 rounded-lg px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
               rows={3}
               placeholder="บันทึกการดำเนินการที่ลูกค้าเห็นได้..."
               value={note}
@@ -460,14 +494,15 @@ export const ComplaintDetailPage = () => {
             />
             <button
               onClick={() => mutation.mutate()}
-              className="w-full rounded-lg bg-brand-navy text-white py-2 text-sm disabled:opacity-50 hover:bg-blue-700 transition-colors"
+              className="w-full bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white py-2.5 text-sm font-semibold disabled:opacity-50 transition-all rounded-lg shadow-lg shadow-blue-500/30"
               disabled={!note || mutation.isPending}
             >
               {mutation.isPending ? 'กำลังบันทึก...' : 'บันทึก'}
             </button>
           </div>
         )}
-      </div>
+        </div>
+        </div>
       )}
 
       {/* Confirmation Dialog */}
@@ -506,6 +541,16 @@ export const ComplaintDetailPage = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Image Gallery */}
+      {data?.attachments && data.attachments.length > 0 && (
+        <ImageGallery
+          images={data.attachments}
+          isOpen={isGalleryOpen}
+          onClose={() => setIsGalleryOpen(false)}
+          initialIndex={galleryIndex}
+        />
       )}
     </MobileLayout>
   );

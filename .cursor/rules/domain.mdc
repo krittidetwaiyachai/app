@@ -1,0 +1,135 @@
+# 🌐 การตั้งค่าโดเมน: post.kaijiieow.xyz
+
+## โดเมนที่ใช้งาน
+- **หลัก**: `post.kaijiieow.xyz`
+- **WWW**: `www.post.kaijiieow.xyz`
+
+## ✅ การตั้งค่าที่เสร็จสมบูรณ์แล้ว
+
+### 1. Nginx Configuration
+- ไฟล์: `/etc/nginx/sites-available/promtpost` (อ้างอิงจาก `nginx-kaijiieow.conf`)
+- รองรับทั้ง HTTP (redirect to HTTPS) และ HTTPS
+- SSL Certificate: `/etc/letsencrypt/live/post.kaijiieow.xyz/`
+- Frontend: `/var/www/promtpost/frontend/dist`
+- API Proxy: `/api` → `http://localhost:4000`
+- Uploads: `/uploads` → `/var/www/promtpost/backend/uploads`
+
+### 2. Backend CORS
+- ไฟล์: `backend/src/index.ts`
+- ใช้ `FRONTEND_URL` environment variable สำหรับ production
+- **รองรับทั้งโดเมนหลักและ www version อัตโนมัติ**
+  - ถ้า `FRONTEND_URL=https://post.kaijiieow.xyz` จะรองรับทั้ง:
+    - `https://post.kaijiieow.xyz`
+    - `https://www.post.kaijiieow.xyz`
+- รองรับ localhost และ local network IPs สำหรับ development
+- ไม่มีการ hardcode โดเมนในโค้ด
+
+### 3. Frontend Configuration
+- ไฟล์: `frontend/vite.config.ts`
+- Base URL: `/` (relative paths)
+- API Proxy: `/api` → `http://localhost:4000` (development)
+- Production: ใช้ `/api` ผ่าน nginx proxy
+
+### 4. SEO & Meta Tags
+- ไฟล์: `frontend/index.html`
+- มี Open Graph tags และ Twitter Card tags
+- ไม่มีการ hardcode URL ใน meta tags (จะใช้ URL จาก request)
+
+## 📋 ขั้นตอนการ Deploy
+
+### 1. Build Frontend
+```bash
+cd /var/www/promtpost/frontend
+npm run build
+```
+
+### 2. ตรวจสอบ Nginx Config
+```bash
+sudo nginx -t
+```
+
+### 3. Reload Nginx
+```bash
+sudo systemctl reload nginx
+```
+
+### 4. ตรวจสอบ Backend Running
+```bash
+# ตรวจสอบว่า backend รันอยู่ที่ port 4000
+sudo netstat -tlnp | grep 4000
+# หรือ
+sudo ss -tlnp | grep 4000
+```
+
+### 5. ตรวจสอบ SSL Certificate
+```bash
+sudo certbot certificates
+```
+
+## 🔍 การตรวจสอบ
+
+### ตรวจสอบ Frontend
+```bash
+curl -I https://post.kaijiieow.xyz
+curl -I https://www.post.kaijiieow.xyz
+```
+
+### ตรวจสอบ API
+```bash
+curl https://post.kaijiieow.xyz/api/health
+```
+
+### ตรวจสอบ SSL
+```bash
+openssl s_client -connect post.kaijiieow.xyz:443 -servername post.kaijiieow.xyz
+```
+
+## 🛠️ Troubleshooting
+
+### ถ้า Frontend ไม่แสดงผล
+1. ตรวจสอบว่า build แล้ว: `ls -la /var/www/promtpost/frontend/dist`
+2. ตรวจสอบ nginx config: `sudo nginx -t`
+3. ตรวจสอบ nginx error log: `sudo tail -f /var/log/nginx/error.log`
+
+### ถ้า API ไม่ทำงาน
+1. ตรวจสอบว่า backend รันอยู่: `ps aux | grep node`
+2. ตรวจสอบ backend logs: `pm2 logs` หรือ `journalctl -u your-backend-service`
+3. ตรวจสอบ CORS settings ใน backend - ตรวจสอบว่า `FRONTEND_URL` ใน .env ถูกต้อง
+4. ตรวจสอบว่าตั้งค่า `FRONTEND_URL` ใน environment variable แล้ว
+
+### ถ้า SSL ไม่ทำงาน
+1. ตรวจสอบ certificate: `sudo certbot certificates`
+2. Renew certificate: `sudo certbot renew`
+3. ตรวจสอบ nginx SSL config
+
+## 📝 Environment Variables
+
+### Backend (.env)
+```env
+NODE_ENV=production
+PORT=4000
+DATABASE_URL=postgresql://...
+JWT_SECRET=your-secret-key
+FRONTEND_URL=https://post.kaijiieow.xyz  # ใช้สำหรับ CORS และ Swagger
+LOG_LEVEL=info
+```
+
+**หมายเหตุ:**
+- โค้ดไม่มีการ hardcode โดเมน ใช้ `FRONTEND_URL` environment variable แทน
+- ระบบจะรองรับทั้งโดเมนหลักและ www version อัตโนมัติ (เช่น `https://post.kaijiieow.xyz` และ `https://www.post.kaijiieow.xyz`)
+
+### Frontend (ไม่จำเป็นต้อง .env สำหรับ production)
+- ใช้ `/api` เป็น default (จะถูก proxy ผ่าน nginx)
+- ไม่มีการ hardcode โดเมนในโค้ด
+
+## 🔐 Security Headers
+Nginx config รวม security headers:
+- X-Frame-Options: SAMEORIGIN
+- X-Content-Type-Options: nosniff
+- X-XSS-Protection: 1; mode=block
+- Referrer-Policy: no-referrer-when-downgrade
+
+## 📊 Monitoring
+- Frontend: ตรวจสอบ access logs ที่ `/var/log/nginx/access.log`
+- Backend: ตรวจสอบ logs ตามที่ตั้งค่าไว้ (PM2, systemd, etc.)
+

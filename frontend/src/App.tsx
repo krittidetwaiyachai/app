@@ -1,8 +1,9 @@
 import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Route, Routes, Navigate } from 'react-router-dom';
 
 import { LoginPage } from './pages/LoginPage';
 import { MainLayout } from './components/layout/MainLayout';
+import { ProtectedRoute } from './components/auth/ProtectedRoute';
 
 // Lazy load pages for code splitting
 const ComplaintListPage = lazy(() => import('./pages/ComplaintListPage').then(m => ({ default: m.ComplaintListPage })));
@@ -29,6 +30,22 @@ function App() {
         
         <Route element={<MainLayout />}>
           <Route
+            path="/"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <DashboardPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/dashboard"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <DashboardPage />
+              </Suspense>
+            }
+          />
+          <Route
             path="/complaints"
             element={
               <Suspense fallback={<PageLoader />}>
@@ -39,25 +56,21 @@ function App() {
           <Route
             path="/complaints/new"
             element={
-              <Suspense fallback={<PageLoader />}>
-                <ComplaintCreatePage />
-              </Suspense>
+              <ProtectedRoute>
+                <Suspense fallback={<PageLoader />}>
+                  <ComplaintCreatePage />
+                </Suspense>
+              </ProtectedRoute>
             }
           />
           <Route
             path="/complaints/:id"
             element={
-              <Suspense fallback={<PageLoader />}>
-                <ComplaintDetailPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/dashboard"
-            element={
-              <Suspense fallback={<PageLoader />}>
-                <DashboardPage />
-              </Suspense>
+              <ProtectedRoute>
+                <Suspense fallback={<PageLoader />}>
+                  <ComplaintDetailPage />
+                </Suspense>
+              </ProtectedRoute>
             }
           />
           <Route
@@ -79,23 +92,25 @@ function App() {
           <Route
             path="/track-status"
             element={
-              <Suspense fallback={<PageLoader />}>
-                <TrackStatusPage />
-              </Suspense>
+              <ProtectedRoute>
+                <Suspense fallback={<PageLoader />}>
+                  <TrackStatusPage />
+                </Suspense>
+              </ProtectedRoute>
             }
           />
           <Route
             path="/assigned-complaints"
             element={
-              <Suspense fallback={<PageLoader />}>
-                <AssignedComplaintsPage />
-              </Suspense>
+              <ProtectedRoute>
+                <Suspense fallback={<PageLoader />}>
+                  <AssignedComplaintsPage />
+                </Suspense>
+              </ProtectedRoute>
             }
           />
         </Route>
-
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>
   );

@@ -1,7 +1,7 @@
-import { Router } from 'express';
+import { Router, Response } from 'express';
 import { prisma } from '../lib/prisma';
-import { requireAuth } from '../middleware/auth';
-import { AuthRequest } from '../middleware/auth';
+import { requireAuth, AuthRequest } from '../middleware/auth';
+import { Status, Priority, Prisma } from '@prisma/client';
 import { 
   validateCreateComplaint, 
   validateUpdateComplaint,
@@ -17,47 +17,41 @@ import logger from '../lib/logger';
 
 const router = Router();
 
-// ต้องล็อกอินทุก endpoint ในกลุ่มนี้
 router.use(requireAuth);
 
-router.get('/', validatePagination, async (req: AuthRequest, res) => {
-  const { page = 1, limit = 20, status, priority, departmentId } = req.query;
-  // Enforce pagination limits
+router.get('/', validatePagination, async (req: AuthRequest, res: Response) => {
+  const { page = '1', limit = '20', status, priority, departmentId } = req.query;
   const pageNum = Math.max(1, Number(page));
-  const limitNum = Math.min(100, Math.max(1, Number(limit))); // Max 100, Min 1
+  const limitNum = Math.min(100, Math.max(1, Number(limit)));
   const skip = (pageNum - 1) * limitNum;
 
-  // filter ตามสิทธิ์
-  const where: {
-    status?: string;
-    priority?: string;
-    departmentId?: string;
-    createdById?: string;
-    AND?: Array<{ createdById: string; category: { departmentId: string } }>;
-    OR?: Array<{ departmentId: string } | { category: { departmentId: string } }>;
-  } = {};
-  if (status) where.status = status;
-  if (priority) where.priority = priority;
+  const where: Prisma.ComplaintWhereInput = {};
+  
+  if (status) where.status = status as Status;
+  if (priority) where.priority = priority as Priority;
+  if (departmentId) where.departmentId = String(departmentId);
 
-  if (req.user?.role === 'RESIDENT') {
-    // สำหรับ RESIDENT แสดงเฉพาะที่สร้างเอง และถ้ามี departmentId ให้กรองตาม category.departmentId ด้วย
-    if (req.user.departmentId) {
+  const user = req.user!;
+
+  // ให้ user 0822222222 เห็นทุก complaint
+  if (user.phoneNumber === '0822222222') {
+    // ไม่ต้องเพิ่ม filter อะไร = เห็นทุก complaint
+  } else if (user.role === 'RESIDENT') {
+    if (user.departmentId) {
       where.AND = [
-        { createdById: req.user.id },
-        { category: { departmentId: req.user.departmentId } }
+        { createdById: user.id },
+        { category: { departmentId: user.departmentId } }
       ];
     } else {
-      where.createdById = req.user.id;
+      where.createdById = user.id;
     }
-  }
-  if (req.user?.role === 'OFFICER' && req.user.departmentId) {
-    // สำหรับ OFFICER กรองตาม departmentId หรือ category.departmentId
+  } else if (user.role === 'OFFICER' && user.departmentId) {
     where.OR = [
-      { departmentId: req.user.departmentId },
-      { category: { departmentId: req.user.departmentId } }
+      { departmentId: user.departmentId },
+      { category: { departmentId: user.departmentId } },
+      { createdById: user.id } // ให้ OFFICER เห็น complaint ที่ตัวเองสร้าง
     ];
   }
-  if (departmentId) where.departmentId = departmentId;
 
   const [items, total] = await Promise.all([
     prisma.complaint.findMany({
@@ -69,7 +63,8 @@ router.get('/', validatePagination, async (req: AuthRequest, res) => {
         category: {
           include: { department: true }
         }, 
-        department: true 
+        department: true,
+        attachments: true
       },
     }),
     prisma.complaint.count({ where }),
@@ -80,12 +75,13 @@ router.get('/', validatePagination, async (req: AuthRequest, res) => {
     categoryName: c.category.name,
     departmentName: c.department?.name || c.category?.department?.name,
     categoryDepartmentId: c.category?.departmentId,
+    attachments: c.attachments || [],
   }));
 
   res.json({ items: mapped, total, page: pageNum, limit: limitNum });
 });
 
-router.get('/:id', validateComplaintId, async (req: AuthRequest, res) => {
+router.get('/:id', validateComplaintId, async (req: AuthRequest, res: Response) => {
   const complaint = await prisma.complaint.findUnique({
     where: { id: req.params.id },
     include: {
@@ -106,7 +102,10 @@ router.get('/:id', validateComplaintId, async (req: AuthRequest, res) => {
       },
     },
   });
-  if (!complaint) return res.status(404).json({ message: 'ไม่พบเรื่องร้องเรียน' });
+  if (!complaint) {
+    res.status(404).json({ message: 'ไม่พบเรื่องร้องเรียน' });
+    return;
+  }
   
   const result = {
     ...complaint,
@@ -121,67 +120,66 @@ router.get('/:id', validateComplaintId, async (req: AuthRequest, res) => {
   res.json(result);
 });
 
-router.post('/', complaintCreationLimiter, validateCreateComplaint, async (req: AuthRequest, res) => {
+router.post('/', complaintCreationLimiter, validateCreateComplaint, async (req: AuthRequest, res: Response) => {
   try {
     const { title, description, categoryId, priority, projectId, attachments = [] } = req.body;
-    if (!req.user) return res.status(401).json({ message: 'unauthorized' });
+    if (!req.user) {
+        res.status(401).json({ message: 'unauthorized' });
+        return;
+    }
 
-    // Validation middleware handles projectId validation
     const category = await prisma.complaintCategory.findUnique({ where: { id: categoryId } });
-    if (!category) return res.status(400).json({ message: 'หมวดหมู่ไม่ถูกต้อง' });
+    if (!category) {
+        res.status(400).json({ message: 'หมวดหมู่ไม่ถูกต้อง' });
+        return;
+    }
 
     interface AttachmentInput {
       url: string;
       type: string;
     }
 
-    const data: {
-      title: string;
-      description: string;
-      categoryId: string;
-      priority: string;
-      departmentId?: string;
-      projectId: string | null;
-      createdById: string;
-      attachments?: {
-        create: Array<{ fileUrl: string; fileType: string }>;
-      };
-    } = {
-      title,
-      description,
-      categoryId,
-      priority,
-      departmentId: category.departmentId || req.user.departmentId || undefined,
-      projectId: projectId || req.user.projectId || null,
-      createdById: req.user.id,
-    };
+    const complaint = await prisma.complaint.create({
+      data: {
+        title,
+        description: description?.trim() || '',
+        categoryId,
+        priority: priority as Priority,
+        departmentId: category.departmentId || req.user.departmentId || undefined,
+        projectId: projectId || req.user.projectId || null,
+        createdById: req.user.id,
+        attachments: attachments.length > 0 ? {
+          create: (attachments as AttachmentInput[]).map((a) => ({ fileUrl: a.url, fileType: a.type })),
+        } : undefined,
+      }
+    });
 
-    if (attachments.length > 0) {
-      data.attachments = {
-        create: (attachments as AttachmentInput[]).map((a) => ({ fileUrl: a.url, fileType: a.type })),
-      };
-    }
-
-    const complaint = await prisma.complaint.create({ data });
     res.status(201).json(complaint);
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Internal Server Error';
-    logger.error('Create Complaint Error', { error, userId: req.user?.id });
+    logger.error('Create Complaint Error', { error: errorMessage, userId: req.user?.id });
     res.status(500).json({ message: 'Internal Server Error' });
   }
 });
 
-router.put('/:id', validateUpdateComplaint, async (req: AuthRequest, res) => {
+router.put('/:id', validateUpdateComplaint, async (req: AuthRequest, res: Response) => {
   const { status, description, priority } = req.body;
   const updated = await prisma.complaint.update({
     where: { id: req.params.id },
-    data: { status, description, priority },
+    data: { 
+        status: status as Status, 
+        description, 
+        priority: priority as Priority 
+    },
   });
   res.json(updated);
 });
 
-router.post('/:id/activity', async (req: AuthRequest, res) => {
-  if (!req.user) return res.status(401).json({ message: 'unauthorized' });
+router.post('/:id/activity', async (req: AuthRequest, res: Response) => {
+  if (!req.user) {
+      res.status(401).json({ message: 'unauthorized' });
+      return;
+  }
   const { action, comment } = req.body;
   const activity = await prisma.complaintActivity.create({
     data: {
@@ -194,11 +192,11 @@ router.post('/:id/activity', async (req: AuthRequest, res) => {
   res.status(201).json(activity);
 });
 
-// PATCH /api/complaints/:id/activity/:activityId - แก้ไข comment (OFFICER/ADMIN)
-router.patch('/:id/activity/:activityId', validateActivity, async (req: AuthRequest, res) => {
+router.patch('/:id/activity/:activityId', validateActivity, async (req: AuthRequest, res: Response) => {
   try {
     if (!req.user || !['OFFICER', 'ADMIN'].includes(req.user.role)) {
-      return res.status(403).json({ message: 'Forbidden' });
+      res.status(403).json({ message: 'Forbidden' });
+      return;
     }
     
     const { comment } = req.body;
@@ -207,11 +205,13 @@ router.patch('/:id/activity/:activityId', validateActivity, async (req: AuthRequ
     });
     
     if (!activity) {
-      return res.status(404).json({ message: 'ไม่พบบันทึก' });
+      res.status(404).json({ message: 'ไม่พบบันทึก' });
+      return;
     }
     
     if (activity.complaintId !== req.params.id) {
-      return res.status(400).json({ message: 'Invalid activity' });
+      res.status(400).json({ message: 'Invalid activity' });
+      return;
     }
     
     const updated = await prisma.complaintActivity.update({
@@ -226,11 +226,11 @@ router.patch('/:id/activity/:activityId', validateActivity, async (req: AuthRequ
   }
 });
 
-// DELETE /api/complaints/:id/activity/:activityId - ลบ comment (OFFICER/ADMIN)
-router.delete('/:id/activity/:activityId', validateActivity, async (req: AuthRequest, res) => {
+router.delete('/:id/activity/:activityId', validateActivity, async (req: AuthRequest, res: Response) => {
   try {
     if (!req.user || !['OFFICER', 'ADMIN'].includes(req.user.role)) {
-      return res.status(403).json({ message: 'Forbidden' });
+      res.status(403).json({ message: 'Forbidden' });
+      return;
     }
     
     const activity = await prisma.complaintActivity.findUnique({
@@ -238,11 +238,13 @@ router.delete('/:id/activity/:activityId', validateActivity, async (req: AuthReq
     });
     
     if (!activity) {
-      return res.status(404).json({ message: 'ไม่พบบันทึก' });
+      res.status(404).json({ message: 'ไม่พบบันทึก' });
+      return;
     }
     
     if (activity.complaintId !== req.params.id) {
-      return res.status(400).json({ message: 'Invalid activity' });
+      res.status(400).json({ message: 'Invalid activity' });
+      return;
     }
     
     await prisma.complaintActivity.delete({
@@ -256,20 +258,19 @@ router.delete('/:id/activity/:activityId', validateActivity, async (req: AuthReq
   }
 });
 
-// PATCH /api/complaints/:id/status - อัปเดตสถานะ (OFFICER/ADMIN)
-router.patch('/:id/status', validateStatusUpdate, async (req: AuthRequest, res) => {
+router.patch('/:id/status', validateStatusUpdate, async (req: AuthRequest, res: Response) => {
   try {
     if (!req.user || !['OFFICER', 'ADMIN'].includes(req.user.role)) {
-      return res.status(403).json({ message: 'Forbidden' });
+      res.status(403).json({ message: 'Forbidden' });
+      return;
     }
     
     const { status } = req.body;
     const complaint = await prisma.complaint.update({
       where: { id: req.params.id },
-      data: { status },
+      data: { status: status as Status },
     });
     
-    // บันทึก activity
     await prisma.complaintActivity.create({
       data: {
         action: 'status_changed',
@@ -286,11 +287,11 @@ router.patch('/:id/status', validateStatusUpdate, async (req: AuthRequest, res) 
   }
 });
 
-// POST /api/complaints/:id/internal-note - เพิ่ม Internal Note (OFFICER/ADMIN)
-router.post('/:id/internal-note', validateInternalNote, async (req: AuthRequest, res) => {
+router.post('/:id/internal-note', validateInternalNote, async (req: AuthRequest, res: Response) => {
   try {
     if (!req.user || !['OFFICER', 'ADMIN'].includes(req.user.role)) {
-      return res.status(403).json({ message: 'Forbidden' });
+      res.status(403).json({ message: 'Forbidden' });
+      return;
     }
     
     const { note } = req.body;
@@ -310,17 +311,19 @@ router.post('/:id/internal-note', validateInternalNote, async (req: AuthRequest,
   }
 });
 
-// PUT /api/complaints/:id/assign - มอบหมายงาน (ADMIN หรือ self-assign สำหรับ OFFICER)
-router.put('/:id/assign', validateAssign, async (req: AuthRequest, res) => {
+router.put('/:id/assign', validateAssign, async (req: AuthRequest, res: Response) => {
   try {
-    if (!req.user) return res.status(401).json({ message: 'Unauthorized' });
+    if (!req.user) {
+        res.status(401).json({ message: 'Unauthorized' });
+        return;
+    }
     
     const { assigneeId } = req.body;
     const isSelfAssign = assigneeId === req.user.id;
     
-    // ตรวจสอบสิทธิ์: ADMIN หรือ OFFICER self-assign
     if (req.user.role !== 'ADMIN' && (!isSelfAssign || req.user.role !== 'OFFICER')) {
-      return res.status(403).json({ message: 'Forbidden' });
+      res.status(403).json({ message: 'Forbidden' });
+      return;
     }
     
     const complaint = await prisma.complaint.update({
@@ -328,7 +331,6 @@ router.put('/:id/assign', validateAssign, async (req: AuthRequest, res) => {
       data: { assigneeId },
     });
     
-    // บันทึก activity
     await prisma.complaintActivity.create({
       data: {
         action: 'assigned',

@@ -14,6 +14,7 @@ export interface Complaint {
   departmentName?: string;
   projectId?: string | null;
   assigneeId?: string;
+  attachments?: Attachment[];
   createdAt: string;
   updatedAt: string;
 }

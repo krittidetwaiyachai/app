@@ -20,9 +20,9 @@ const getJwtSecret = (): string => {
   return secret;
 };
 
-const signToken = (user: AuthUser) =>
+const signToken = (user: AuthUser & { phoneNumber?: string }) =>
   jwt.sign(
-    { id: user.id, role: user.role, departmentId: user.departmentId, projectId: user.projectId, email: user.email, name: user.name },
+    { id: user.id, role: user.role, departmentId: user.departmentId, projectId: user.projectId, email: user.email, name: user.name, phoneNumber: user.phoneNumber },
     getJwtSecret(),
     { expiresIn: '7d' }
   );
@@ -76,6 +76,7 @@ router.post('/register', validateRegister, async (req, res) => {
     projectId: user.projectId,
     email: user.email ?? undefined,
     name: user.name,
+    phoneNumber: user.phoneNumber,
   });
   res.status(201).json({ token, user });
 });
@@ -118,6 +119,7 @@ router.post('/login', validateLogin, async (req, res) => {
       projectId: user.projectId,
       email: user.email ?? undefined,
       name: user.name,
+      phoneNumber: user.phoneNumber,
     });
 
     res.json({
@@ -132,7 +134,7 @@ router.post('/login', validateLogin, async (req, res) => {
       },
     });
   } catch (error) {
-    logger.error('Login error', { error, phoneNumber: normalizedPhone });
+    logger.error('Login error', { error, phoneNumber: req.body.phoneNumber });
     const message = error instanceof Error ? error.message : 'Internal server error';
     res.status(500).json({ message });
   }

@@ -19,21 +19,41 @@ export const validateCreateComplaint = [
     .notEmpty().withMessage('หัวข้อเรื่องจำเป็นต้องกรอก')
     .isLength({ min: 3, max: 200 }).withMessage('หัวข้อเรื่องต้องมีความยาว 3-200 ตัวอักษร'),
   body('description')
+    .optional()
     .trim()
-    .notEmpty().withMessage('รายละเอียดจำเป็นต้องกรอก')
-    .isLength({ min: 10, max: 5000 }).withMessage('รายละเอียดต้องมีความยาว 10-5000 ตัวอักษร'),
+    .custom((value) => {
+      if (value && value.length > 0) {
+        if (value.length > 5000) {
+          throw new Error('รายละเอียดต้องมีความยาวไม่เกิน 5000 ตัวอักษร');
+        }
+      }
+      return true;
+    }),
   body('categoryId')
     .notEmpty().withMessage('ประเภทปัญหาจำเป็นต้องเลือก')
     .isString().withMessage('ประเภทปัญหาไม่ถูกต้อง'),
   body('priority')
     .isIn(['LOW', 'MEDIUM', 'HIGH', 'URGENT']).withMessage('ความเร่งด่วนไม่ถูกต้อง'),
   body('projectId')
+    .optional()
     .trim()
-    .notEmpty().withMessage('ชื่อโครงการจำเป็นต้องกรอก')
-    .isLength({ min: 1, max: 100 }).withMessage('ชื่อโครงการต้องมีความยาว 1-100 ตัวอักษร'),
+    .custom((value) => {
+      if (value && value.length > 0) {
+        if (value.length < 1 || value.length > 100) {
+          throw new Error('ชื่อโครงการต้องมีความยาว 1-100 ตัวอักษร');
+        }
+      }
+      return true;
+    }),
   body('attachments')
     .optional()
-    .isArray().withMessage('ไฟล์แนบต้องเป็น array'),
+    .isArray().withMessage('ไฟล์แนบต้องเป็น array')
+    .custom((value) => {
+      if (Array.isArray(value) && value.length > 10) {
+        throw new Error('สามารถอัพโหลดรูปภาพได้สูงสุด 10 รูปเท่านั้น');
+      }
+      return true;
+    }),
   body('attachments.*.url')
     .optional()
     .isString().withMessage('URL ไฟล์ไม่ถูกต้อง'),

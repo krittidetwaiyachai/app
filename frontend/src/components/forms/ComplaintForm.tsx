@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ComplaintPayload, Priority } from '../../types/complaint';
 import { Select } from '../ui/Select';
 import { translatePriority } from '../../utils/format';
+import { uploadImage } from '../../api/complaintApi';
 
 type Props = {
   categories: { id: string; name: string; departmentId?: string; departmentName?: string }[];
@@ -24,6 +25,7 @@ export const ComplaintForm = ({
 }: Props) => {
   const [step, setStep] = useState(0);
   const [showError, setShowError] = useState(false);
+  const [uploadingImages, setUploadingImages] = useState(false);
   const [form, setForm] = useState<ComplaintPayload>({
     title: '',
     description: '',
@@ -33,11 +35,14 @@ export const ComplaintForm = ({
     projectId: defaultProjectId || '',
     attachments: [],
   });
+  
+  // เก็บ file objects แยกจาก attachments
+  const [fileObjects, setFileObjects] = useState<Map<number, File>>(new Map());
 
   const canNext = step === 0 
-    ? form.title && form.categoryId 
+    ? form.title && form.title.trim().length >= 3 && form.categoryId 
     : step === 1
-    ? form.description && form.projectId && form.projectId.trim() !== ''
+    ? form.projectId && form.projectId.trim() !== ''
     : true;
 
   const handleNext = () => {
@@ -48,7 +53,7 @@ export const ComplaintForm = ({
     setStep((s) => s + 1);
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!isAuthenticated) {
       onRequireAuth?.();
       return;
@@ -57,45 +62,79 @@ export const ComplaintForm = ({
       setShowError(true);
       return;
     }
-    onSubmit(form);
+    if (!form.title || form.title.trim().length < 3) {
+      setShowError(true);
+      return;
+    }
+    
+    // อัพโหลดรูปภาพไปยัง server ก่อน
+    if (form.attachments && form.attachments.length > 0) {
+      setUploadingImages(true);
+      try {
+        const uploadedAttachments = await Promise.all(
+          form.attachments.map(async (att, index) => {
+            // ถ้าเป็น blob URL ให้อัพโหลด
+            if (att.url.startsWith('blob:')) {
+              const file = fileObjects.get(index);
+              if (file) {
+                const uploaded = await uploadImage(file);
+                return { url: uploaded.url, type: uploaded.type };
+              }
+            }
+            // ถ้าเป็น URL ที่แท้จริงแล้ว ให้ใช้เลย
+            return att;
+          })
+        );
+        
+        setUploadingImages(false);
+        onSubmit({ ...form, attachments: uploadedAttachments });
+      } catch (error) {
+        console.error('Error uploading images:', error);
+        setShowError(true);
+        setUploadingImages(false);
+        return;
+      }
+    } else {
+      onSubmit(form);
+    }
   };
 
   return (
 
     <div className="space-y-6">
       {/* Step Indicator */}
-      <div className="relative flex items-center justify-between px-2">
-        <div className="absolute left-0 top-1/2 -translate-y-1/2 w-full h-1 bg-slate-100 rounded-full -z-10" />
+      <div className="relative flex items-center justify-between px-2 mb-6">
+        <div className="absolute left-0 top-1/2 -translate-y-1/2 w-full h-2 bg-slate-200/60 rounded-full -z-10" />
         <div 
-          className="absolute left-0 top-1/2 -translate-y-1/2 h-1 bg-gradient-to-r from-primary-500 to-secondary-500 rounded-full -z-10 transition-all duration-500 ease-out"
+          className="absolute left-0 top-1/2 -translate-y-1/2 h-2 bg-gradient-primary rounded-full -z-10 transition-all duration-500 ease-out shadow-sm"
           style={{ width: `${(step / 2) * 100}%` }}
         />
         
         {['ข้อมูล', 'เพิ่มเติม', 'ยืนยัน'].map((label, index) => (
-          <div key={label} className="flex flex-col items-center gap-2 bg-slate-50 px-2">
+          <div key={label} className="flex flex-col items-center gap-2 bg-transparent px-2 z-10">
             <div
-              className={`h-10 w-10 rounded-full flex items-center justify-center text-sm font-semibold transition-all duration-300 shadow-lg ${
+              className={`h-12 w-12 rounded-full flex items-center justify-center text-sm font-bold transition-all duration-300 shadow-medium ${
                 index <= step 
-                  ? 'bg-gradient-to-br from-primary-500 to-secondary-500 text-white scale-110' 
-                  : 'bg-white text-slate-400 border border-slate-200'
+                  ? 'bg-gradient-primary text-white scale-110 shadow-glow' 
+                  : 'bg-white text-slate-400 border-2 border-slate-200'
               }`}
             >
               {index + 1}
             </div>
-            <span className={`text-xs font-medium transition-colors duration-300 ${index <= step ? 'text-primary-600' : 'text-slate-400'}`}>
+            <span className={`text-xs font-semibold transition-colors duration-300 ${index <= step ? 'text-primary-600' : 'text-slate-400'}`}>
               {label}
             </span>
           </div>
         ))}
       </div>
 
-      <div className="bg-white/80 backdrop-blur-xl rounded-2xl shadow-sm border border-white/50 p-6 animate-slide-up">
+      <div className="glass rounded-3xl shadow-large border border-white/40 p-6 animate-slide-up">
         {step === 0 && (
           <div className="space-y-4 animate-fade-in">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">หัวข้อเรื่อง</label>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">หัวข้อเรื่อง</label>
               <input
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all outline-none"
+                className="w-full px-4 py-3.5 rounded-xl border-2 border-slate-200 bg-white focus:bg-white focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500 transition-all outline-none shadow-sm hover:border-slate-300"
                 placeholder="สรุปปัญหาสั้น ๆ"
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
@@ -121,9 +160,9 @@ export const ComplaintForm = ({
         {step === 1 && (
           <div className="space-y-4 animate-fade-in">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">รายละเอียด</label>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">รายละเอียด</label>
               <textarea
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all outline-none resize-none"
+                className="w-full px-4 py-3.5 rounded-xl border-2 border-slate-200 bg-white focus:bg-white focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500 transition-all outline-none resize-none shadow-sm hover:border-slate-300"
                 placeholder="อธิบายปัญหาให้เจ้าหน้าที่เข้าใจ"
                 rows={4}
                 value={form.description}
@@ -131,7 +170,7 @@ export const ComplaintForm = ({
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">ความเร่งด่วน</label>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">ความเร่งด่วน</label>
               <div className="flex flex-wrap gap-2">
                 {priorities.map((p) => {
                   const label = {
@@ -141,15 +180,22 @@ export const ComplaintForm = ({
                     URGENT: 'เร่งด่วน'
                   }[p];
                   
+                  const priorityColors: Record<Priority, string> = {
+                    LOW: 'bg-green-50 text-green-700 ring-green-500 border-green-200',
+                    MEDIUM: 'bg-blue-50 text-blue-700 ring-blue-500 border-blue-200',
+                    HIGH: 'bg-orange-50 text-orange-700 ring-orange-500 border-orange-200',
+                    URGENT: 'bg-red-50 text-red-700 ring-red-500 border-red-200',
+                  };
+                  
                   return (
                     <button
                       type="button"
                       key={p}
                       onClick={() => setForm({ ...form, priority: p })}
-                      className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${
+                      className={`px-4 py-2.5 rounded-xl text-sm font-bold transition-all border-2 ${
                         form.priority === p 
-                          ? 'bg-primary-50 text-primary-700 ring-2 ring-primary-500 ring-offset-1' 
-                          : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200'
+                          ? `${priorityColors[p]} ring-2 ring-offset-2 shadow-sm` 
+                          : 'bg-white text-slate-600 hover:bg-slate-50 border-slate-200 hover:border-slate-300'
                       }`}
                     >
                       {label}
@@ -159,27 +205,58 @@ export const ComplaintForm = ({
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">รูปภาพประกอบ (ถ้ามี)</label>
+              <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                รูปภาพประกอบ (สูงสุด 10 รูป)
+                {form.attachments && form.attachments.length > 0 && (
+                  <span className="text-xs text-slate-500 ml-2">
+                    ({form.attachments.length}/10)
+                  </span>
+                )}
+              </label>
               <div className="flex items-center gap-4">
-                <label className="flex-1 cursor-pointer">
-                  <div className="w-full h-32 border-2 border-dashed border-slate-300 rounded-xl flex flex-col items-center justify-center bg-slate-50 hover:bg-slate-100 transition-colors">
+                <label className={`flex-1 cursor-pointer ${(form.attachments?.length || 0) >= 10 ? 'opacity-50 cursor-not-allowed' : ''}`}>
+                  <div className={`w-full h-32 border-2 border-dashed border-slate-300 rounded-xl flex flex-col items-center justify-center bg-slate-50 transition-colors ${
+                    (form.attachments?.length || 0) >= 10 ? '' : 'hover:bg-slate-100'
+                  }`}>
                     <div className="text-3xl mb-2">📷</div>
-                    <span className="text-sm text-slate-500">กดเพื่อถ่ายรูปหรืออัปโหลด</span>
+                    <span className="text-sm text-slate-500">
+                      {(form.attachments?.length || 0) >= 10 
+                        ? 'อัพโหลดครบ 10 รูปแล้ว' 
+                        : 'กดเพื่อถ่ายรูปหรืออัปโหลด'}
+                    </span>
                     <input 
                       type="file" 
                       accept="image/*" 
+                      multiple
                       className="hidden" 
+                      disabled={(form.attachments?.length || 0) >= 10}
                       onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) {
-                          // In a real app, we would upload this to a server/storage
-                          // For now, we'll just create a fake URL object
-                          const url = URL.createObjectURL(file);
-                          setForm({ 
-                            ...form, 
-                            attachments: [...(form.attachments || []), { url, type: 'image' }] 
-                          });
+                        const files = Array.from(e.target.files || []);
+                        const currentCount = form.attachments?.length || 0;
+                        const remainingSlots = 10 - currentCount;
+                        
+                        if (remainingSlots <= 0) {
+                          return;
                         }
+                        
+                        const filesToAdd = files.slice(0, remainingSlots);
+                        const currentIndex = form.attachments?.length || 0;
+                        const newFileObjects = new Map(fileObjects);
+                        const newAttachments = filesToAdd.map((file, idx) => {
+                          const url = URL.createObjectURL(file);
+                          const attachmentIndex = currentIndex + idx;
+                          newFileObjects.set(attachmentIndex, file);
+                          return { url, type: 'image' };
+                        });
+                        
+                        setFileObjects(newFileObjects);
+                        setForm({ 
+                          ...form, 
+                          attachments: [...(form.attachments || []), ...newAttachments]
+                        });
+                        
+                        // Reset input
+                        e.target.value = '';
                       }}
                     />
                   </div>
@@ -189,15 +266,32 @@ export const ComplaintForm = ({
                 <div className="flex gap-2 mt-2 overflow-x-auto pb-2">
                   {form.attachments.map((att, i) => (
                     <div key={i} className="relative w-20 h-20 flex-shrink-0 rounded-lg overflow-hidden border border-slate-200">
-                      <img src={att.url} alt="preview" className="w-full h-full object-cover" />
+                      <img src={att.url} alt={`preview ${i + 1}`} className="w-full h-full object-cover" />
                       <button
                         type="button"
                         onClick={() => {
                           const newAtts = [...(form.attachments || [])];
+                          // Revoke blob URL ถ้าเป็น blob URL
+                          if (newAtts[i]?.url.startsWith('blob:')) {
+                            URL.revokeObjectURL(newAtts[i].url);
+                          }
                           newAtts.splice(i, 1);
+                          // ลบ file object
+                          const newFileObjects = new Map(fileObjects);
+                          newFileObjects.delete(i);
+                          // ปรับ index ของ file objects ที่เหลือ
+                          const adjustedFileObjects = new Map();
+                          newFileObjects.forEach((file, idx) => {
+                            if (idx < i) {
+                              adjustedFileObjects.set(idx, file);
+                            } else if (idx > i) {
+                              adjustedFileObjects.set(idx - 1, file);
+                            }
+                          });
+                          setFileObjects(adjustedFileObjects);
                           setForm({ ...form, attachments: newAtts });
                         }}
-                        className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center text-xs"
+                        className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center text-xs hover:bg-red-600 transition-colors"
                       >
                         ×
                       </button>
@@ -290,7 +384,7 @@ export const ComplaintForm = ({
             <button
               type="button"
               onClick={handleNext}
-              className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-primary-600 to-secondary-600 hover:from-primary-700 hover:to-secondary-700 text-white text-sm font-semibold shadow-lg shadow-primary-500/30 transform active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none"
+              className="px-8 py-3 rounded-xl bg-gradient-primary hover:opacity-90 text-white text-sm font-bold shadow-glow transform active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none"
               disabled={!canNext}
             >
               ถัดไป
@@ -299,15 +393,16 @@ export const ComplaintForm = ({
             <button
               type="button"
               onClick={handleSubmit}
-              className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-primary-600 to-secondary-600 hover:from-primary-700 hover:to-secondary-700 text-white text-sm font-semibold shadow-lg shadow-primary-500/30 transform active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none min-w-[100px]"
-              disabled={loading}
+              className="px-8 py-3 rounded-xl bg-gradient-primary hover:opacity-90 text-white text-sm font-bold shadow-glow transform active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none min-w-[120px]"
+              disabled={loading || uploadingImages}
             >
-              {loading ? (
+              {loading || uploadingImages ? (
                 <span className="flex items-center justify-center gap-2">
                   <svg className="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                   </svg>
+                  {uploadingImages ? 'กำลังอัพโหลดรูปภาพ...' : 'กำลังส่ง...'}
                 </span>
               ) : (
                 'ส่งเรื่อง'

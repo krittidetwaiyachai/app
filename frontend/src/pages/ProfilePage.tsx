@@ -5,9 +5,9 @@ import React from 'react';
 import type { Role } from '../types/user';
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <div className="mb-6">
-    <h3 className="text-slate-500 font-semibold mb-2 px-1">{title}</h3>
-    <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+  <div className="mb-5">
+    <h3 className="text-blue-900 font-bold mb-2 text-xs uppercase tracking-wider px-1">{title}</h3>
+    <div className="bg-white border-2 border-blue-100 overflow-hidden rounded-xl">
       {children}
     </div>
   </div>
@@ -83,38 +83,38 @@ export const ProfilePage = () => {
       headerHeight="h-[240px]"
     >
       {user && (
-        <div className="flex flex-col justify-start px-6 pb-6 text-white relative z-20">
-          <div className="flex items-center gap-4 mb-2">
-            <div className="w-16 h-16 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center text-2xl font-bold border-2 border-white/30 shadow-inner">
+        <div className="flex flex-col justify-start px-6 pb-4 text-blue-900 relative z-20">
+          <div className="flex items-center gap-3 mb-2">
+            <div className="w-14 h-14 rounded-full bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-xl font-bold text-white shadow-lg shadow-blue-500/30">
               {displayInitial}
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-white drop-shadow-md">{displayName}</h1>
-              <p className="text-white/80 font-medium">{user.phoneNumber}</p>
+              <h1 className="text-lg font-bold bg-gradient-to-r from-blue-600 to-cyan-600 bg-clip-text text-transparent">{displayName}</h1>
+              <p className="text-sm text-blue-700 font-medium">{user.phoneNumber}</p>
             </div>
           </div>
         </div>
       )}
 
-      <div className="bg-slate-50/85 backdrop-blur-sm rounded-t-[32px] p-4 shadow-[0_-10px_40px_rgba(0,0,0,0.1)] min-h-[calc(100vh-200px)]">
+      <div className="bg-white rounded-t-[30px] border-t-2 border-blue-200 min-h-[calc(100vh-200px)]">
         {!user ? (
-          <div className="flex flex-col items-center justify-center py-12 text-center space-y-4">
-            <div className="w-20 h-20 bg-slate-100 rounded-full flex items-center justify-center text-4xl">
+          <div className="flex flex-col items-center justify-center py-12 text-center space-y-4 px-6">
+            <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-full flex items-center justify-center text-3xl shadow-lg shadow-blue-500/30">
               👤
             </div>
             <div>
-              <h3 className="text-xl font-bold text-brand-navy">ยังไม่ได้เข้าสู่ระบบ</h3>
-              <p className="text-slate-500">กรุณาเข้าสู่ระบบเพื่อใช้งาน</p>
+              <h3 className="text-lg font-bold text-slate-900">ยังไม่ได้เข้าสู่ระบบ</h3>
+              <p className="text-sm text-slate-500 mt-1">กรุณาเข้าสู่ระบบเพื่อใช้งาน</p>
             </div>
             <button
               onClick={() => navigate('/login')}
-              className="px-8 py-3 bg-brand-red text-white rounded-xl font-bold shadow-lg shadow-brand-red/20 active:scale-95 transition-all"
+              className="px-6 py-2.5 bg-gradient-to-r from-blue-600 to-cyan-600 text-white rounded-xl font-semibold active:scale-95 transition-all shadow-lg shadow-blue-500/30"
             >
               เข้าสู่ระบบ
             </button>
           </div>
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-4 px-6 py-4">
             {/* Account Settings */}
             <Section title="บัญชีผู้ใช้">
               <MenuItem 
@@ -189,7 +189,7 @@ export const ProfilePage = () => {
 
             <button 
               onClick={handleLogout}
-              className="w-full bg-slate-200 text-slate-700 font-semibold py-3 rounded-xl mb-8 active:scale-[0.98] transition-transform"
+              className="w-full bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-bold py-3 rounded-xl mb-8 active:scale-[0.98] transition-all shadow-lg shadow-red-500/30"
             >
               ออกจากระบบ
             </button>

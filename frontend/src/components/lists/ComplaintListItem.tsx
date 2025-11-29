@@ -1,34 +1,92 @@
+import { useState } from 'react';
 import type { Complaint } from '../../types/complaint';
 import { StatusBadge } from '../badges/StatusBadge';
 import { formatDate, translatePriority } from '../../utils/format';
+import { ImageGallery } from '../ui/ImageGallery';
 
 export const ComplaintListItem = ({
   item,
   onClick,
 }: {
-  item: Complaint & { categoryName?: string };
+  item: Complaint & { categoryName?: string; attachments?: { id: string; fileUrl: string; fileType: string }[] };
   onClick: () => void;
-}) => (
-  <button
-    onClick={onClick}
-    className="w-full text-left bg-white rounded-xl p-4 shadow-sm border hover:shadow-md transition"
-  >
-    <div className="flex justify-between items-start gap-3">
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2 mb-1">
-          <h3 className="font-semibold text-sm line-clamp-2">{item.title}</h3>
+}) => {
+  const [isGalleryOpen, setIsGalleryOpen] = useState(false);
+  const [galleryIndex, setGalleryIndex] = useState(0);
+
+  const hasImages = item.attachments && item.attachments.length > 0;
+
+  const handleImageClick = (e: React.MouseEvent, index: number) => {
+    e.stopPropagation();
+    setGalleryIndex(index);
+    setIsGalleryOpen(true);
+  };
+
+  return (
+    <>
+      <button
+        onClick={onClick}
+        className="group relative w-full text-left glass rounded-3xl px-6 py-5 sm:px-8 sm:py-6 border border-white/35 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--blue-primary)]/40 transition-all"
+      >
+        <span className="absolute inset-y-5 left-5 w-1 rounded-full bg-gradient-to-b from-[var(--blue-primary)] to-[var(--blue-accent)]" aria-hidden />
+        <div className="min-w-0 flex-1 pl-6">
+          <div className="flex items-start justify-between gap-3 mb-3">
+            <div>
+              <p className="text-xs font-semibold tracking-[0.2em] uppercase text-slate-400 mb-1">
+                #{item.id.slice(0, 8).toUpperCase()}
+              </p>
+              <h3 className="font-semibold text-lg text-[var(--blue-dark)] line-clamp-2">{item.title}</h3>
+            </div>
+            <StatusBadge status={item.status} />
+          </div>
+          <p className="text-sm text-slate-600 line-clamp-3 mb-3">{item.description}</p>
+          <div className="flex flex-wrap gap-2 mb-3">
+            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[var(--blue-primary-soft)] text-[var(--blue-dark)]">
+              เร่งด่วน: {translatePriority(item.priority)}
+            </span>
+            {item.categoryName && (
+              <span className="px-3 py-1 rounded-full text-xs font-semibold bg-white/60 text-[var(--blue-dark)]">
+                ประเภท: {item.categoryName}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+            <span className="flex items-center gap-1">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5 text-[var(--blue-primary)]">
+                <path d="M5 2a1 1 0 00-1 1v1h12V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1H5z" />
+                <path fillRule="evenodd" d="M3 7.5A1.5 1.5 0 014.5 6h11A1.5 1.5 0 0117 7.5v8.75A1.75 1.75 0 0115.25 18H4.75A1.75 1.75 0 013 16.25V7.5zm3 2a.5.5 0 00-.5.5V12a.5.5 0 001 0V10h3v2a.5.5 0 001 0V10h3v2a.5.5 0 001 0V10a.5.5 0 00-.5-.5H6z" clipRule="evenodd" />
+              </svg>
+              อัปเดต: {formatDate(item.updatedAt)}
+            </span>
+            <span className="flex items-center gap-1 font-mono text-[var(--blue-dark)]/70">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3.5 h-3.5 text-[var(--blue-primary)]">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M16 17l-4 4m0 0l-4-4m4 4V3" />
+              </svg>
+              {item.departmentName || 'ไม่ระบุ'}
+            </span>
+          </div>
+          {hasImages && (
+            <button
+              onClick={(e) => handleImageClick(e, 0)}
+              className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-[var(--blue-primary)] to-[var(--blue-accent)] text-white text-xs font-semibold shadow-soft hover:shadow-large transition-all"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 3.182l-5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 3.182l-1.409 1.409m-1.5-1.5l-1.409 1.409a2.25 2.25 0 01-3.182-3.182l1.409-1.409M6.75 21H3.375c-.621 0-1.125-.504-1.125-1.125V16.5m13.5 4.5H9.75m-4.5 0V9.75m0 0H6m-2.25 0h2.25M6 9.75H3.375c-.621 0-1.125.504-1.125 1.125v6.75c0 .621.504 1.125 1.125 1.125H6m0 0h2.25m-2.25 0v-6.75m0 6.75v6.75m0 0h2.25m-2.25 0H9.75m0 0v-6.75m0 6.75v6.75m0 0h2.25m-2.25 0H9.75" />
+              </svg>
+              ดูรูปภาพ ({item.attachments?.length || 0})
+            </button>
+          )}
         </div>
-        <p className="text-xs text-slate-600 line-clamp-2 mt-1">{item.description}</p>
-        <div className="text-[11px] text-slate-500 mt-1">
-          <span className="font-medium text-slate-600">รหัสอ้างอิง:</span> {item.id.slice(0, 8).toUpperCase()}
-        </div>
-        <div className="text-[11px] text-slate-500 mt-1">อัปเดต: {formatDate(item.updatedAt)}</div>
-      </div>
-      <StatusBadge status={item.status} />
-    </div>
-    <div className="flex flex-wrap gap-2 mt-3 text-[11px] text-slate-600">
-      <span className="px-2 py-1 bg-slate-100 rounded-full">เร่งด่วน: {translatePriority(item.priority)}</span>
-      <span className="px-2 py-1 bg-slate-100 rounded-full">ประเภท: {item.categoryName}</span>
-    </div>
-  </button>
-);
+      </button>
+
+      {hasImages && (
+        <ImageGallery
+          images={item.attachments || []}
+          isOpen={isGalleryOpen}
+          onClose={() => setIsGalleryOpen(false)}
+          initialIndex={galleryIndex}
+        />
+      )}
+    </>
+  );
+};

@@ -36,9 +36,9 @@ export const Select = ({ options, value, onChange, placeholder = 'Select...', cl
       <button
         type="button"
         onClick={() => !disabled && setIsOpen(!isOpen)}
-        className={`w-full px-4 py-3 rounded-xl border bg-slate-50/50 text-left flex items-center justify-between transition-all outline-none ${
-          isOpen ? 'border-primary-500 ring-2 ring-primary-500/20 bg-white' : 'border-slate-200'
-        } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-white'}`}
+        className={`w-full px-4 py-3.5 rounded-xl border-2 text-left flex items-center justify-between transition-all outline-none shadow-sm ${
+          isOpen ? 'border-primary-500 ring-2 ring-primary-500/30 bg-white' : 'border-slate-200 bg-white hover:border-slate-300'
+        } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
         disabled={disabled}
       >
         <span className={`block truncate ${!selectedOption ? 'text-slate-400' : 'text-slate-700'}`}>
@@ -57,7 +57,7 @@ export const Select = ({ options, value, onChange, placeholder = 'Select...', cl
       </button>
 
       {isOpen && (
-        <div className="absolute z-50 w-full mt-1 bg-white rounded-xl shadow-xl border border-slate-100 max-h-60 overflow-auto animate-fade-in">
+        <div className="absolute z-50 w-full mt-2 bg-white rounded-xl shadow-large border-2 border-slate-200 max-h-60 overflow-auto animate-scale-in">
           {options.map((option) => (
             <button
               key={option.value}
@@ -66,10 +66,10 @@ export const Select = ({ options, value, onChange, placeholder = 'Select...', cl
                 onChange(option.value);
                 setIsOpen(false);
               }}
-              className={`w-full px-4 py-3 text-left text-sm transition-colors ${
+              className={`w-full px-4 py-3 text-left text-sm transition-colors font-medium ${
                 option.value === value
-                  ? 'bg-primary-50 text-primary-700 font-medium'
-                  : 'text-slate-600 hover:bg-slate-50'
+                  ? 'bg-gradient-primary bg-opacity-10 text-primary-700 font-bold'
+                  : 'text-slate-700 hover:bg-slate-50'
               }`}
             >
               {option.label}

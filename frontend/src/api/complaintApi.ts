@@ -83,3 +83,18 @@ export const getDashboardByCategory = async () => {
   const res = await apiClient.get<{ categoryId: string; name: string; total: number }[]>('/dashboard/by-category');
   return res.data;
 };
+
+// อัพโหลดรูปภาพ
+export const uploadImage = async (file: File): Promise<{ url: string; type: string }> => {
+  const formData = new FormData();
+  formData.append('image', file);
+  
+  const res = await apiClient.post<{ url: string; type: string }>('/upload/image', formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
+  });
+  
+  // URL ที่ได้จาก backend ควรเป็น absolute URL แล้ว
+  return res.data;
+};
