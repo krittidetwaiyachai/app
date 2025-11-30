@@ -10,8 +10,8 @@ import { queryClient } from '../store/queryClient';
 import { useAuth } from '../hooks/useAuth';
 import { ImageGallery } from '../components/ui/ImageGallery';
 import { MapContainer, TileLayer, Marker } from 'react-leaflet';
-import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { redMarkerIcon } from '../components/ui/MapPicker';
 
 export const ComplaintDetailPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -301,7 +301,7 @@ export const ComplaintDetailPage = () => {
                   attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                   url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                 />
-                <Marker position={[data.latitude, data.longitude]} />
+                <Marker position={[data.latitude, data.longitude]} icon={redMarkerIcon} />
               </MapContainer>
             </div>
             <p className="mt-2 text-xs text-slate-600">
@@ -480,7 +480,7 @@ export const ComplaintDetailPage = () => {
                       )}
                     </span>
                     <div className="flex items-center gap-2">
-                      <span>{formatDate(act.createdAt)}</span>
+                      <span>{formatDate(act.updatedAt || act.createdAt)}</span>
                       {canEdit && !isEditing && (
                         <div className="flex gap-1">
                           <button

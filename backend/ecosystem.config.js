@@ -1,3 +1,5 @@
+require('dotenv').config();
+
 module.exports = {
   apps: [{
     name: 'promtpost-api',
@@ -6,6 +8,11 @@ module.exports = {
     exec_mode: 'cluster',
     env: {
       NODE_ENV: 'production',
+      PORT: process.env.PORT || '4000',
+      DATABASE_URL: process.env.DATABASE_URL,
+      JWT_SECRET: process.env.JWT_SECRET,
+      FRONTEND_URL: process.env.FRONTEND_URL || 'https://post.kaijiieow.xyz',
+      LOG_LEVEL: process.env.LOG_LEVEL || 'info',
     },
     error_file: './logs/pm2-error.log',
     out_file: './logs/pm2-out.log',

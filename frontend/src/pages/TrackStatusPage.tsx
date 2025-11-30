@@ -3,9 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getComplaints, getCategories } from '../api/complaintApi';
 import { ComplaintListItem } from '../components/lists/ComplaintListItem';
 import { MobileLayout } from '../components/layout/MobileLayout';
-import { useAuth } from '../hooks/useAuth';
 import { useState, useMemo } from 'react';
-import { formatDate } from '../utils/format';
 import { Select } from '../components/ui/Select';
 
 type SortOption = 'date-desc' | 'date-asc';
@@ -23,7 +21,6 @@ const formatThaiDateTime = (date: Date | string) => {
 
 export const TrackStatusPage = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
   const [sortBy, setSortBy] = useState<SortOption>('date-desc');
   const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState('');
@@ -35,7 +32,7 @@ export const TrackStatusPage = () => {
   });
 
   
-  const { data, isLoading, refetch, isFetching } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ['complaints'],
     queryFn: () => getComplaints({ limit: 100 }),
     refetchOnMount: true,

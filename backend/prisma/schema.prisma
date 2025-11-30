@@ -86,6 +86,7 @@ model ComplaintActivity {
   performedById String
   performedBy   User      @relation(fields: [performedById], references: [id])
   createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   @@index([complaintId])
   @@index([performedById])

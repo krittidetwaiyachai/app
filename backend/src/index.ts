@@ -18,6 +18,10 @@ import { env } from './lib/env';
 import { swaggerSpec } from './config/swagger';
 import { checkAndUpdateOverdue } from './lib/overdueChecker';
 
+// Load .env from multiple possible locations
+// Try /var/www/promtpost/backend/.env first (where PM2 runs from)
+dotenv.config({ path: '/var/www/promtpost/backend/.env' });
+// Also try loading from current directory as fallback
 dotenv.config();
 
 const app = express();
@@ -100,7 +104,9 @@ app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Serve static files from uploads directory
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+// ใช้ absolute path ที่ตรงกับ nginx config: /var/www/promtpost/backend/uploads
+const uploadsDir = process.env.UPLOAD_DIR || '/var/www/promtpost/backend/uploads';
+app.use('/uploads', express.static(uploadsDir));
 
 // Swagger API Documentation
 if (env.NODE_ENV !== 'production') {

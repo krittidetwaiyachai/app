@@ -24,12 +24,12 @@ const complaintSchema = z.object({
   title: z.string().min(3, 'หัวข้อต้องมีอย่างน้อย 3 ตัวอักษร'),
   categoryId: z.string().min(1, 'กรุณาเลือกประเภทปัญหา'),
   description: z.string().optional(),
-  priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']).default('MEDIUM'),
+  priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']),
   projectId: z.string().min(1, 'กรุณาใส่ชื่อโครงการ'),
   attachments: z.array(z.object({
     url: z.string(),
     type: z.string(),
-  })).default([]),
+  })),
   latitude: z.number().nullable().optional(),
   longitude: z.number().nullable().optional(),
 });
@@ -53,7 +53,7 @@ export const ComplaintForm = ({
     handleSubmit,
     watch,
     setValue,
-    formState: { errors, isValid },
+    formState: { errors },
     trigger,
   } = useForm<ComplaintFormData>({
     resolver: zodResolver(complaintSchema),
@@ -133,14 +133,23 @@ export const ComplaintForm = ({
         );
 
         setUploadingImages(false);
-        onSubmit({ ...data, departmentId: selectedCategory?.departmentId });
+        onSubmit({ 
+          ...data, 
+          description: data.description || '', 
+          attachments: uploadedAttachments,
+          departmentId: selectedCategory?.departmentId 
+        });
       } catch (error) {
         console.error('Error uploading images:', error);
         setUploadingImages(false);
         return;
       }
     } else {
-      onSubmit({ ...data, departmentId: selectedCategory?.departmentId });
+      onSubmit({ 
+        ...data, 
+        description: data.description || '', 
+        departmentId: selectedCategory?.departmentId 
+      });
     }
   };
 
@@ -350,7 +359,7 @@ export const ComplaintForm = ({
                       <span className="text-sm text-slate-500">
                         {(formValues.attachments?.length || 0) >= 10
                           ? 'อัพโหลดครบ 10 รูปแล้ว'
-                          : 'กดเพื่อถ่ายรูปหรืออัปโหลด'}
+                          : 'กดเพื่ออัปโหลดรูป'}
                       </span>
                       <input
                         type="file"
@@ -365,7 +374,7 @@ export const ComplaintForm = ({
                 </div>
                 {formValues.attachments && formValues.attachments.length > 0 && (
                   <div className="flex gap-2 mt-2 overflow-x-auto pb-2">
-                    {formValues.attachments.map((att, i) => (
+                    {formValues.attachments.map((att: { url: string; type: string }, i: number) => (
                       <div key={i} className="relative w-20 h-20 flex-shrink-0 rounded-lg overflow-hidden border border-slate-200">
                         <img src={att.url} alt={`preview ${i + 1}`} className="w-full h-full object-cover" />
                         <button

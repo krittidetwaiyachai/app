@@ -7,21 +7,26 @@ import { useAuth } from '../hooks/useAuth';
 import { apiClient } from '../api/client';
 import type { Complaint } from '../types/complaint';
 
-const READ_STORAGE_KEY = 'complaint-read-ids';
+// Use user-specific storage key to track read complaints per user
+const getReadStorageKey = (userId: string | null) => {
+  return userId ? `complaint-read-ids-${userId}` : 'complaint-read-ids';
+};
 
-const getReadIds = (): Set<string> => {
+const getReadIds = (userId: string | null): Set<string> => {
   try {
-    const stored = localStorage.getItem(READ_STORAGE_KEY);
+    const key = getReadStorageKey(userId);
+    const stored = localStorage.getItem(key);
     return stored ? new Set(JSON.parse(stored)) : new Set();
   } catch {
     return new Set();
   }
 };
 
-const markAsRead = (id: string) => {
-  const readIds = getReadIds();
+const markAsRead = (id: string, userId: string | null) => {
+  const readIds = getReadIds(userId);
   readIds.add(id);
-  localStorage.setItem(READ_STORAGE_KEY, JSON.stringify(Array.from(readIds)));
+  const key = getReadStorageKey(userId);
+  localStorage.setItem(key, JSON.stringify(Array.from(readIds)));
 };
 
 export const ComplaintListPage = () => {
@@ -30,7 +35,7 @@ export const ComplaintListPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [complaints, setComplaints] = useState<Complaint[]>([]);
   const [loading, setLoading] = useState(true);
-  const [readIds, setReadIds] = useState<Set<string>>(getReadIds());
+  const [readIds, setReadIds] = useState<Set<string>>(getReadIds(user?.id || null));
   const [showExportModal, setShowExportModal] = useState(false);
   
   const filterStatus = searchParams.get('status') || null;
@@ -40,15 +45,20 @@ export const ComplaintListPage = () => {
     // Only load complaints if user is authenticated
     if (user) {
       loadComplaints();
+      // Reload readIds when user changes
+      setReadIds(getReadIds(user.id));
     } else {
       setLoading(false);
+      setReadIds(new Set());
     }
   }, [user]);
 
   useEffect(() => {
-    // Reload readIds when navigating back
-    setReadIds(getReadIds());
-  }, [searchParams]);
+    // Reload readIds when navigating back or user changes
+    if (user) {
+      setReadIds(getReadIds(user.id));
+    }
+  }, [searchParams, user]);
 
   const loadComplaints = async () => {
     if (!user) {
@@ -109,9 +119,9 @@ export const ComplaintListPage = () => {
   }, [complaints, readIds]);
 
   const handleComplaintClick = (complaint: Complaint) => {
-    // Mark as read when clicked
-    if (!readIds.has(complaint.id)) {
-      markAsRead(complaint.id);
+    // Mark as read when clicked (per user)
+    if (user && !readIds.has(complaint.id)) {
+      markAsRead(complaint.id, user.id);
       setReadIds(new Set([...readIds, complaint.id]));
     }
     navigate(`/complaints/${complaint.id}`);

@@ -3,7 +3,8 @@ import path from 'path';
 import fs from 'fs';
 
 // สร้างโฟลเดอร์ uploads ถ้ายังไม่มี
-const uploadDir = path.join(__dirname, '../../uploads');
+// ใช้ absolute path ที่ตรงกับ nginx config: /var/www/promtpost/backend/uploads
+const uploadDir = process.env.UPLOAD_DIR || '/var/www/promtpost/backend/uploads';
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }

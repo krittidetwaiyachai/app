@@ -57,6 +57,7 @@ export interface ComplaintActivity {
   action: string;
   comment?: string;
   createdAt: string;
+  updatedAt?: string;
   performedBy?: { 
     id: string; 
     name: string;

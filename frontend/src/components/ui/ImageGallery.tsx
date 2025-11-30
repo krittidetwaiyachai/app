@@ -115,7 +115,7 @@ export const ImageGallery = ({ images, isOpen, onClose, initialIndex = 0 }: Imag
 
   return (
     <div
-      className="fixed inset-0 bg-black/90 z-50 flex items-center justify-center"
+      className="fixed inset-0 bg-black/90 z-[9999] flex items-center justify-center"
       onClick={onClose}
     >
       <div
