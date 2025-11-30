@@ -2,6 +2,27 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, NavLink } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../../hooks/useAuth';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { getNotifications, getUnreadCount, markNotificationAsRead, markAllNotificationsAsRead } from '../../api/notificationApi';
+import type { Notification } from '../../api/notificationApi';
+
+// Helper function to format notification time
+const formatNotificationTime = (dateString: string): string => {
+  const date = new Date(dateString);
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffMins = Math.floor(diffMs / 60000);
+  const diffHours = Math.floor(diffMs / 3600000);
+  const diffDays = Math.floor(diffMs / 86400000);
+
+  if (diffMins < 1) return 'เมื่อสักครู่';
+  if (diffMins < 60) return `${diffMins} นาทีที่แล้ว`;
+  if (diffHours < 24) return `${diffHours} ชั่วโมงที่แล้ว`;
+  if (diffDays < 7) return `${diffDays} วันที่แล้ว`;
+  
+  const thaiMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  return `${date.getDate()} ${thaiMonths[date.getMonth()]}`;
+};
 
 // Navigation menu items
 const navItems = [
@@ -44,20 +65,69 @@ const getPageTitle = (pathname: string): string => {
   if (pathname === '/track-status') return 'ติดตามสถานะ';
   if (pathname === '/profile') return 'บัญชี';
   if (pathname === '/assigned-complaints') return 'เรื่องที่ได้รับมอบหมาย';
-  return 'เคหะ Connect';
+  return 'Report App';
 };
 
 export const TopNav = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, logout } = useAuth();
+  const { user, logout, token } = useAuth();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
-  const [showMobileMenu, setShowMobileMenu] = useState(false);
-  const [notificationCount] = useState(0);
   const menuRef = useRef<HTMLDivElement>(null);
   const notificationRef = useRef<HTMLDivElement>(null);
-  const mobileMenuRef = useRef<HTMLDivElement>(null);
+  const queryClient = useQueryClient();
+
+  // ดึงข้อมูล notifications
+  const { data: notificationsData } = useQuery({
+    queryKey: ['notifications'],
+    queryFn: () => getNotifications({ limit: 20 }),
+    enabled: !!token && !!user, // Only fetch if both token and user exist
+    refetchInterval: 30000, // Refetch every 30 seconds
+    retry: false, // Don't retry on 401 errors
+  });
+
+  // ดึงจำนวน unread
+  const { data: unreadCountData } = useQuery({
+    queryKey: ['notifications', 'unread-count'],
+    queryFn: getUnreadCount,
+    enabled: !!token && !!user, // Only fetch if both token and user exist
+    refetchInterval: 30000,
+    retry: false, // Don't retry on 401 errors
+  });
+
+  const notificationCount = unreadCountData || 0;
+  const notifications = notificationsData?.items || [];
+
+  // Mark as read mutation
+  const markAsReadMutation = useMutation({
+    mutationFn: markNotificationAsRead,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
+  });
+
+  // Mark all as read mutation
+  const markAllAsReadMutation = useMutation({
+    mutationFn: markAllNotificationsAsRead,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
+  });
+
+  const handleNotificationClick = (notification: Notification) => {
+    if (!notification.read) {
+      markAsReadMutation.mutate(notification.id);
+    }
+    if (notification.complaintId) {
+      navigate(`/complaints/${notification.complaintId}`);
+      setShowNotifications(false);
+    }
+  };
+
+  const handleMarkAllAsRead = () => {
+    markAllAsReadMutation.mutate();
+  };
 
   // Close menus when clicking outside
   useEffect(() => {
@@ -68,19 +138,12 @@ export const TopNav = () => {
       if (notificationRef.current && !notificationRef.current.contains(event.target as Node)) {
         setShowNotifications(false);
       }
-      if (mobileMenuRef.current && !mobileMenuRef.current.contains(event.target as Node)) {
-        setShowMobileMenu(false);
-      }
     };
 
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Close mobile menu when route changes
-  useEffect(() => {
-    setShowMobileMenu(false);
-  }, [location.pathname]);
 
   const handleLogout = () => {
     logout();
@@ -105,30 +168,25 @@ export const TopNav = () => {
   };
 
   return (
-    <nav className="fixed top-0 left-0 right-0 z-50">
-      <div className="absolute inset-0 bg-[var(--surface-card)]/90 backdrop-blur-2xl border-b border-white/40 shadow-[0_8px_32px_rgba(10,35,66,0.08)]" />
-      <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-transparent pointer-events-none" />
+    <nav className="fixed top-0 left-0 right-0 z-50" style={{ willChange: 'transform', transform: 'translateZ(0)' }}>
+      {/* Glassmorphism Header Background with Rounded Bottom */}
+      <div className="absolute inset-0 glass rounded-b-3xl" style={{ borderBottom: 'none', willChange: 'transform', transform: 'translateZ(0)' }} />
       
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          {/* Left: Logo & Desktop Navigation */}
-          <div className="flex items-center gap-8">
-            {/* Logo */}
+        <div className="flex items-center justify-between h-16 relative z-10">
+          {/* Left: Logo */}
+          <div className="flex items-center gap-4">
             <button
               onClick={() => navigate('/dashboard')}
-              className="flex items-center gap-3 group"
+              className="group relative"
             >
+              {/* Blue gradient icon with shadow */}
               <div className="relative">
-                <div className="absolute inset-0 bg-gradient-to-br from-[var(--blue-primary)] to-[var(--blue-accent)] rounded-xl blur-md opacity-35 group-hover:opacity-60 transition-opacity" />
-                <div className="relative w-10 h-10 bg-gradient-to-br from-[var(--blue-primary)] to-[var(--blue-accent)] rounded-xl flex items-center justify-center shadow-lg shadow-[rgba(26,115,232,0.35)] group-hover:scale-105 transition-transform">
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="white" className="w-5 h-5">
+                <div className="absolute inset-0 bg-gradient-to-br from-[#1A73E8] to-[#36D1F9] rounded-2xl blur-md opacity-40 group-hover:opacity-60 transition-opacity" />
+                <div className="relative w-12 h-12 bg-gradient-to-br from-[#1A73E8] to-[#36D1F9] rounded-2xl flex items-center justify-center shadow-lg shadow-[#1A73E8]/30 group-hover:scale-105 transition-transform">
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="white" className="w-6 h-6">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 00-1.06.44z" />
                   </svg>
-                </div>
-              </div>
-              <div className="hidden sm:block">
-                <div className="font-bold text-lg bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 bg-clip-text text-transparent">
-                  เคหะ Connect
                 </div>
               </div>
             </button>
@@ -150,15 +208,15 @@ export const TopNav = () => {
                           {active && (
                             <motion.div
                               layoutId="active-nav"
-                              className="absolute inset-0 bg-gradient-to-r from-[var(--blue-primary)]/10 to-[var(--blue-accent)]/15 rounded-xl"
+                              className="absolute inset-0 bg-gradient-to-r from-[#1A73E8]/10 to-[#36D1F9]/15 rounded-xl"
                               initial={false}
                               transition={{ type: "spring", stiffness: 400, damping: 30 }}
                             />
                           )}
                           <span className={`relative flex items-center gap-2 ${
                             active
-                              ? 'text-[var(--blue-primary)]'
-                              : 'text-slate-600 group-hover:text-[var(--blue-dark)]'
+                              ? 'text-[#1A73E8]'
+                              : 'text-[#0A2342]/70 group-hover:text-[#0A2342]'
                           }`}>
                             <span className="w-4 h-4">{item.icon}</span>
                             {item.label}
@@ -175,7 +233,7 @@ export const TopNav = () => {
           {/* Center: Mobile Page Title */}
           {!isDashboard && (
             <div className="lg:hidden flex-1 text-center">
-              <h1 className="text-sm font-bold text-slate-900 truncate">{pageTitle}</h1>
+              <h1 className="text-sm font-bold truncate" style={{ color: '#0A2342' }}>{pageTitle}</h1>
             </div>
           )}
 
@@ -185,16 +243,17 @@ export const TopNav = () => {
             <div className="relative" ref={notificationRef}>
               <button
                 onClick={() => setShowNotifications(!showNotifications)}
-                className="relative p-2 rounded-xl hover:bg-slate-100/60 transition-all duration-200 active:scale-95"
+                className="relative p-2.5 rounded-xl hover:bg-white/50 transition-all duration-200 active:scale-95"
+                style={{ color: '#0A2342' }}
               >
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 text-slate-600">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
                 </svg>
                 {notificationCount > 0 && (
                   <motion.div
                     initial={{ scale: 0 }}
                     animate={{ scale: 1 }}
-                    className="absolute -top-1 -right-1 w-5 h-5 bg-gradient-to-br from-[var(--blue-accent)] to-[var(--blue-primary)] rounded-full flex items-center justify-center text-white text-[10px] font-bold shadow-lg"
+                    className="absolute -top-1 -right-1 w-5 h-5 bg-gradient-to-br from-[#36D1F9] to-[#1A73E8] rounded-full flex items-center justify-center text-white text-[10px] font-bold shadow-lg"
                   >
                     {notificationCount > 9 ? '9+' : notificationCount}
                   </motion.div>
@@ -209,34 +268,60 @@ export const TopNav = () => {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: -10, scale: 0.95 }}
                     transition={{ duration: 0.2 }}
-                    className="absolute right-0 top-full mt-2 w-80 bg-white/95 backdrop-blur-xl border border-slate-200/60 rounded-2xl shadow-xl z-50 overflow-hidden"
+                    className="absolute right-0 top-full mt-2 w-80 glass-strong rounded-2xl shadow-xl z-50 overflow-hidden"
                   >
-                    <div className="p-4 border-b border-slate-200/60">
+                    <div className="p-4 border-b border-white/20">
                       <div className="flex items-center justify-between">
-                        <h3 className="font-bold text-slate-900">การแจ้งเตือน</h3>
+                        <h3 className="font-bold" style={{ color: '#0A2342' }}>การแจ้งเตือน</h3>
                         {notificationCount > 0 && (
-                          <button className="text-xs text-[var(--blue-primary)] font-semibold hover:text-[var(--blue-accent)]">
+                          <button 
+                            onClick={handleMarkAllAsRead}
+                            className="text-xs font-semibold hover:opacity-70 transition-opacity" 
+                            style={{ color: '#1A73E8' }}
+                          >
                             อ่านทั้งหมด
                           </button>
                         )}
                       </div>
                     </div>
                     <div className="max-h-96 overflow-y-auto">
-                      {notificationCount === 0 ? (
+                      {notifications.length === 0 ? (
                         <div className="p-8 text-center">
-                          <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6 text-slate-400">
+                          <div className="w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-3" style={{ background: 'rgba(10, 35, 66, 0.1)' }}>
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6" style={{ color: 'rgba(10, 35, 66, 0.5)' }}>
                               <path strokeLinecap="round" strokeLinejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
                             </svg>
                           </div>
-                          <p className="text-sm text-slate-500">ยังไม่มีการแจ้งเตือน</p>
+                          <p className="text-sm" style={{ color: 'rgba(10, 35, 66, 0.7)' }}>ยังไม่มีการแจ้งเตือน</p>
                         </div>
                       ) : (
                         <div className="p-2">
-                          <div className="p-3 rounded-xl hover:bg-slate-50 transition-colors">
-                            <p className="text-sm text-slate-900 font-medium">ตัวอย่างการแจ้งเตือน</p>
-                            <p className="text-xs text-slate-500 mt-1">2 นาทีที่แล้ว</p>
-                          </div>
+                          {notifications.map((notification) => (
+                            <button
+                              key={notification.id}
+                              onClick={() => handleNotificationClick(notification)}
+                              className={`w-full text-left p-3 rounded-xl hover:bg-white/30 transition-colors mb-2 ${
+                                !notification.read ? 'bg-[var(--blue-primary-soft)]' : ''
+                              }`}
+                            >
+                              <div className="flex items-start gap-3">
+                                {!notification.read && (
+                                  <div className="w-2 h-2 bg-[var(--blue-primary)] rounded-full mt-1.5 flex-shrink-0" />
+                                )}
+                                <div className="flex-1 min-w-0">
+                                  <p className={`text-sm ${notification.read ? 'font-medium' : 'font-semibold'}`} style={{ color: '#0A2342' }}>
+                                    {notification.title}
+                                  </p>
+                                  <p className="text-xs mt-1 line-clamp-2" style={{ color: 'rgba(10, 35, 66, 0.7)' }}>
+                                    {notification.message}
+                                  </p>
+                                  <p className="text-xs mt-1.5" style={{ color: 'rgba(10, 35, 66, 0.5)' }}>
+                                    {formatNotificationTime(notification.createdAt)}
+                                  </p>
+                                </div>
+                              </div>
+                            </button>
+                          ))}
                         </div>
                       )}
                     </div>
@@ -245,42 +330,23 @@ export const TopNav = () => {
               </AnimatePresence>
             </div>
 
-            {/* Mobile Menu Button */}
-            <button
-              onClick={() => setShowMobileMenu(!showMobileMenu)}
-              className="lg:hidden p-2 rounded-xl hover:bg-slate-100/60 transition-all duration-200 active:scale-95"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                strokeWidth={2}
-                stroke="currentColor"
-                className="w-6 h-6 text-slate-700"
-              >
-                {showMobileMenu ? (
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                ) : (
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
-                )}
-              </svg>
-            </button>
 
             {/* User Menu */}
             {user ? (
               <div className="relative hidden lg:block" ref={menuRef}>
                 <button
                   onClick={() => setShowUserMenu(!showUserMenu)}
-                  className="flex items-center gap-2 p-1.5 rounded-xl hover:bg-slate-100/60 transition-all duration-200 active:scale-95"
+                  className="flex items-center gap-2 p-1.5 rounded-xl hover:bg-white/50 transition-all duration-200 active:scale-95"
                 >
-                  <div className="w-8 h-8 bg-gradient-to-br from-[var(--blue-primary)] to-[var(--blue-accent)] rounded-xl flex items-center justify-center text-white font-semibold text-sm shadow-lg shadow-[rgba(26,115,232,0.3)]">
+                  <div className="w-8 h-8 bg-gradient-to-br from-[#1A73E8] to-[#36D1F9] rounded-xl flex items-center justify-center text-white font-semibold text-sm shadow-lg shadow-[#1A73E8]/30">
                     {user.name?.charAt(0).toUpperCase() || 'U'}
                   </div>
                   <svg 
                     xmlns="http://www.w3.org/2000/svg" 
                     viewBox="0 0 20 20" 
                     fill="currentColor" 
-                    className={`w-4 h-4 text-slate-600 transition-transform duration-200 ${showUserMenu ? 'rotate-180' : ''}`}
+                    className={`w-4 h-4 transition-transform duration-200 ${showUserMenu ? 'rotate-180' : ''}`}
+                    style={{ color: '#0A2342' }}
                   >
                     <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" />
                   </svg>
@@ -294,11 +360,11 @@ export const TopNav = () => {
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: -10, scale: 0.95 }}
                       transition={{ duration: 0.2 }}
-                      className="absolute right-0 top-full mt-2 w-56 bg-white/95 backdrop-blur-xl border border-slate-200/60 rounded-2xl shadow-xl z-50 overflow-hidden"
+                      className="absolute right-0 top-full mt-2 w-56 glass-strong rounded-2xl shadow-xl z-50 overflow-hidden"
                     >
-                      <div className="p-4 border-b border-slate-200/60">
-                        <div className="font-semibold text-slate-900">{user.name || 'ผู้ใช้'}</div>
-                        <div className="text-xs text-slate-500 mt-0.5">{user.phoneNumber || 'ไม่มีข้อมูล'}</div>
+                      <div className="p-4 border-b border-white/20">
+                        <div className="font-semibold" style={{ color: '#0A2342' }}>{user.name || 'ผู้ใช้'}</div>
+                        <div className="text-xs mt-0.5" style={{ color: 'rgba(10, 35, 66, 0.7)' }}>{user.phoneNumber || 'ไม่มีข้อมูล'}</div>
                       </div>
                       <div className="p-2">
                         <button
@@ -306,7 +372,8 @@ export const TopNav = () => {
                             navigate('/profile');
                             setShowUserMenu(false);
                           }}
-                          className="w-full text-left px-3 py-2.5 rounded-xl text-sm text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-3"
+                          className="w-full text-left px-3 py-2.5 rounded-xl text-sm hover:bg-white/30 transition-colors flex items-center gap-3"
+                          style={{ color: '#0A2342' }}
                         >
                           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
@@ -315,7 +382,8 @@ export const TopNav = () => {
                         </button>
                         <button
                           onClick={handleLogout}
-                          className="w-full text-left px-3 py-2.5 rounded-xl text-sm text-red-600 hover:bg-red-50 transition-colors flex items-center gap-3 mt-1"
+                          className="w-full text-left px-3 py-2.5 rounded-xl text-sm hover:bg-red-50 transition-colors flex items-center gap-3 mt-1"
+                          style={{ color: '#EF4444' }}
                         >
                           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" />
@@ -330,7 +398,7 @@ export const TopNav = () => {
             ) : (
               <button
                 onClick={() => navigate('/login')}
-                className="hidden lg:flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[var(--blue-primary)] to-[var(--blue-accent)] hover:from-[#0056C9] hover:to-[var(--blue-accent)] text-white text-sm font-semibold rounded-xl transition-all shadow-lg shadow-[rgba(26,115,232,0.35)] hover:shadow-[rgba(26,115,232,0.5)] active:scale-95"
+                className="hidden lg:flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#1A73E8] to-[#36D1F9] hover:from-[#0056C9] hover:to-[#36D1F9] text-white text-sm font-semibold rounded-xl transition-all shadow-lg shadow-[#1A73E8]/35 hover:shadow-[#1A73E8]/50 active:scale-95"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
@@ -342,122 +410,6 @@ export const TopNav = () => {
         </div>
       </div>
 
-      {/* Mobile Navigation Menu */}
-      <AnimatePresence>
-        {showMobileMenu && (
-          <>
-            {/* Backdrop */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setShowMobileMenu(false)}
-              className="fixed inset-0 bg-black/20 backdrop-blur-sm z-40 lg:hidden"
-            />
-            
-            {/* Mobile Menu Panel */}
-            <motion.div
-              ref={mobileMenuRef}
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-              className="fixed top-16 right-0 bottom-0 w-80 max-w-[85vw] bg-white/95 backdrop-blur-2xl border-l border-white/50 shadow-2xl z-50 overflow-y-auto lg:hidden"
-            >
-              <div className="p-4">
-                {/* User Info (Mobile) */}
-                {user ? (
-                  <div className="mb-6 pb-6 border-b border-slate-200/60">
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="w-12 h-12 bg-gradient-to-br from-[var(--blue-primary)] to-[var(--blue-accent)] rounded-xl flex items-center justify-center text-white font-semibold text-lg shadow-lg shadow-[rgba(26,115,232,0.35)]">
-                        {user.name?.charAt(0).toUpperCase() || 'U'}
-                      </div>
-                      <div>
-                        <div className="font-semibold text-slate-900">{user.name || 'ผู้ใช้'}</div>
-                        <div className="text-xs text-slate-500">{user.phoneNumber || 'ไม่มีข้อมูล'}</div>
-                      </div>
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => {
-                          navigate('/profile');
-                          setShowMobileMenu(false);
-                        }}
-                        className="flex-1 px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-sm font-medium text-slate-700 transition-colors"
-                      >
-                        โปรไฟล์
-                      </button>
-                      <button
-                        onClick={handleLogout}
-                        className="flex-1 px-4 py-2 bg-red-50 hover:bg-red-100 rounded-xl text-sm font-medium text-red-600 transition-colors"
-                      >
-                        ออกจากระบบ
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="mb-6 pb-6 border-b border-slate-200/60">
-                    <button
-                      onClick={() => {
-                        navigate('/login');
-                        setShowMobileMenu(false);
-                      }}
-                      className="w-full px-4 py-3 bg-gradient-to-r from-[var(--blue-primary)] to-[var(--blue-accent)] hover:from-[#0056C9] hover:to-[var(--blue-accent)] text-white font-semibold rounded-xl transition-all shadow-lg shadow-[rgba(26,115,232,0.35)]"
-                    >
-                      เข้าสู่ระบบ
-                    </button>
-                  </div>
-                )}
-
-                {/* Mobile Navigation Links */}
-                <div className="space-y-1">
-                  {navItems.map((item) => {
-                    const isActive = isActiveRoute(item.path);
-                    return (
-                      <NavLink
-                        key={item.path}
-                        to={item.path}
-                        onClick={() => setShowMobileMenu(false)}
-                        className={`flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all duration-200 ${
-                          isActive
-                            ? 'bg-gradient-to-r from-[var(--blue-primary)]/10 to-[var(--blue-accent)]/10 text-[var(--blue-primary)]'
-                            : 'text-slate-600 hover:bg-white/70'
-                        }`}
-                      >
-                        <span className="w-5 h-5">{item.icon}</span>
-                        {item.label}
-                        {isActive && (
-                          <motion.div
-                            layoutId="mobile-active-indicator"
-                            className="ml-auto w-2 h-2 bg-[var(--blue-primary)] rounded-full"
-                            initial={false}
-                          />
-                        )}
-                      </NavLink>
-                    );
-                  })}
-                </div>
-
-                {/* Additional Mobile Menu Items */}
-                {user && (
-                  <div className="mt-6 pt-6 border-t border-slate-200/60 space-y-1">
-                    <NavLink
-                      to="/track-status"
-                      onClick={() => setShowMobileMenu(false)}
-                      className="flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-slate-600 hover:bg-slate-100 transition-colors"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z" />
-                      </svg>
-                      ติดตามสถานะ
-                    </NavLink>
-                  </div>
-                )}
-              </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
     </nav>
   );
 };

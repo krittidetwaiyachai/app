@@ -3,6 +3,36 @@ import { MobileLayout } from '../components/layout/MobileLayout';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { LoginRequiredModal } from '../components/ui/LoginRequiredModal';
+import { motion } from 'framer-motion';
+
+const services = [
+  {
+    id: 'track-status',
+    title: 'ติดตามสถานะ',
+    description: 'ตรวจสอบความคืบหน้าของเรื่องร้องเรียน',
+    icon: (
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-6 h-6">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+      </svg>
+    ),
+    gradient: 'from-[var(--blue-primary)] to-[var(--blue-accent)]',
+    route: '/track-status',
+    requiresAuth: true,
+  },
+  {
+    id: 'new-complaint',
+    title: 'แจ้งเรื่องร้องเรียน',
+    description: 'ส่งเรื่องถึงเจ้าหน้าที่โดยตรง',
+    icon: (
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-6 h-6">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+      </svg>
+    ),
+    gradient: 'from-[var(--blue-accent)] to-[var(--blue-primary)]',
+    route: '/complaints/new',
+    requiresAuth: true,
+  },
+];
 
 export const ServicesPage = () => {
   const navigate = useNavigate();
@@ -10,22 +40,13 @@ export const ServicesPage = () => {
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [loginModalMessage, setLoginModalMessage] = useState('');
 
-  const handleTrackStatusClick = () => {
-    if (!user || !token) {
-      setLoginModalMessage('คุณต้องเข้าสู่ระบบก่อนจึงจะสามารถติดตามสถานะได้');
+  const handleServiceClick = (service: typeof services[0]) => {
+    if (service.requiresAuth && (!user || !token)) {
+      setLoginModalMessage(`คุณต้องเข้าสู่ระบบก่อนจึงจะสามารถ${service.title.toLowerCase()}ได้`);
       setShowLoginModal(true);
       return;
     }
-    navigate('/track-status');
-  };
-
-  const handleComplaintClick = () => {
-    if (!user || !token) {
-      setLoginModalMessage('คุณต้องเข้าสู่ระบบก่อนจึงจะสามารถแจ้งเรื่องร้องเรียนได้');
-      setShowLoginModal(true);
-      return;
-    }
-    navigate('/complaints/new');
+    navigate(service.route);
   };
 
   const handleLoginConfirm = () => {
@@ -34,56 +55,63 @@ export const ServicesPage = () => {
   };
 
   return (
-    <MobileLayout 
-      contentPaddingTop="pt-20"
-    >
-      <div className="w-full px-0">
-        <div className="border-b-2 border-blue-100 bg-gradient-to-r from-blue-50 to-cyan-50 px-6 py-4">
-          <h1 className="text-xl font-bold bg-gradient-to-r from-blue-600 to-cyan-600 bg-clip-text text-transparent">บริการ</h1>
-        </div>
+    <>
+      <MobileLayout 
+        contentPaddingTop="pt-20"
+        contentPaddingX="px-0"
+      >
+        <div className="w-full">
+          {/* Header Section */}
+          <div className="px-6 py-6">
+            <h1 className="text-2xl font-bold text-[var(--blue-dark)] mb-2">บริการ</h1>
+            <p className="text-sm text-slate-500">เลือกบริการที่ต้องการใช้งาน</p>
+          </div>
 
-        <div className="divide-y-2 divide-blue-100">
-          <button
-            onClick={handleTrackStatusClick}
-            className="w-full text-left px-6 py-5 hover:bg-gradient-to-r hover:from-blue-50 hover:to-cyan-50 transition-all flex items-center justify-between border-l-4 border-transparent hover:border-blue-500 group"
-          >
-            <div className="flex items-center gap-4">
-              <div className="w-14 h-14 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/30">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white" className="w-7 h-7">
-                  <path d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
-                </svg>
-              </div>
-              <div>
-                <div className="font-bold text-slate-900 text-lg">ติดตามสถานะ</div>
-                <div className="text-sm text-blue-600">ตรวจสอบความคืบหน้า</div>
-              </div>
-            </div>
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5 text-blue-500 group-hover:translate-x-1 transition-transform">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-            </svg>
-          </button>
+          {/* Services Grid - Bento Style */}
+          <div className="px-6 pb-6 space-y-4">
+            {services.map((service, index) => (
+              <motion.button
+                key={service.id}
+                onClick={() => handleServiceClick(service)}
+                className="group w-full text-left glass rounded-3xl p-6 hover:shadow-xl transition-all duration-300 flex items-center justify-between hover:-translate-y-0.5 border border-white/35"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.1, duration: 0.3 }}
+              >
+                <div className="flex items-center gap-4 flex-1">
+                  {/* Icon Container */}
+                  <div className="relative flex-shrink-0">
+                    <div className={`absolute inset-0 bg-gradient-to-br ${service.gradient} rounded-2xl blur-lg opacity-50 group-hover:opacity-75 transition-opacity`} />
+                    <div className={`relative w-14 h-14 bg-gradient-to-br ${service.gradient} rounded-2xl flex items-center justify-center text-white shadow-lg shadow-[var(--blue-primary)]/30 group-hover:scale-105 transition-transform`}>
+                      {service.icon}
+                    </div>
+                  </div>
 
-          <button
-            onClick={handleComplaintClick}
-            className="w-full text-left px-6 py-5 hover:bg-gradient-to-r hover:from-cyan-50 hover:to-blue-50 transition-all flex items-center justify-between border-l-4 border-transparent hover:border-cyan-500 group"
-          >
-            <div className="flex items-center gap-4">
-              <div className="w-14 h-14 bg-gradient-to-br from-cyan-500 to-blue-500 rounded-xl flex items-center justify-center shadow-lg shadow-cyan-500/30">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth={2.5} className="w-7 h-7">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-                </svg>
-              </div>
-              <div>
-                <div className="font-bold text-slate-900 text-lg">แจ้งเรื่องร้องเรียน</div>
-                <div className="text-sm text-cyan-600">ส่งเรื่องถึงเจ้าหน้าที่โดยตรง</div>
-              </div>
-            </div>
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5 text-cyan-500 group-hover:translate-x-1 transition-transform">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-            </svg>
-          </button>
+                  {/* Content */}
+                  <div className="flex-1 min-w-0">
+                    <h3 className="font-bold text-lg text-[var(--blue-dark)] mb-1">{service.title}</h3>
+                    <p className="text-sm text-slate-500 line-clamp-2">{service.description}</p>
+                  </div>
+                </div>
+
+                {/* Arrow Icon */}
+                <div className="flex-shrink-0 ml-4">
+                  <svg 
+                    xmlns="http://www.w3.org/2000/svg" 
+                    fill="none" 
+                    viewBox="0 0 24 24" 
+                    strokeWidth={2.5} 
+                    stroke="currentColor" 
+                    className="w-5 h-5 text-[var(--blue-primary)] group-hover:translate-x-1 transition-transform"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                  </svg>
+                </div>
+              </motion.button>
+            ))}
+          </div>
         </div>
-      </div>
+      </MobileLayout>
 
       {/* Login Required Modal */}
       <LoginRequiredModal
@@ -92,6 +120,6 @@ export const ServicesPage = () => {
         onConfirm={handleLoginConfirm}
         message={loginModalMessage}
       />
-    </MobileLayout>
+    </>
   );
 };

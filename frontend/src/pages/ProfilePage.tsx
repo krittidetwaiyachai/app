@@ -3,11 +3,14 @@ import { MobileLayout } from '../components/layout/MobileLayout';
 import { useNavigate } from 'react-router-dom';
 import React from 'react';
 import type { Role } from '../types/user';
+import { motion } from 'framer-motion';
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <div className="mb-5">
-    <h3 className="text-blue-900 font-bold mb-2 text-xs uppercase tracking-wider px-1">{title}</h3>
-    <div className="bg-white border-2 border-blue-100 overflow-hidden rounded-xl">
+  <div className="mb-6">
+    <h3 className="text-xs font-bold uppercase tracking-wider mb-3 px-1" style={{ color: 'rgba(10, 35, 66, 0.6)' }}>
+      {title}
+    </h3>
+    <div className="glass rounded-2xl overflow-hidden border border-white/30">
       {children}
     </div>
   </div>
@@ -28,27 +31,33 @@ const MenuItem = ({
   isToggle?: boolean;
   onClick?: () => void;
 }) => (
-  <div 
+  <motion.div 
     onClick={onClick}
-    className="flex items-center justify-between p-4 border-b border-slate-50 last:border-0 active:bg-slate-50 transition-colors cursor-pointer"
+    className="flex items-center justify-between p-4 border-b border-white/20 last:border-0 cursor-pointer group"
+    whileTap={{ scale: 0.98 }}
+    transition={{ duration: 0.1 }}
   >
-    <div className="flex items-center gap-3">
-      <div className="text-slate-400">{icon}</div>
-      <div className="text-slate-700 font-medium">{label}</div>
+    <div className="flex items-center gap-3 flex-1">
+      <div className="w-10 h-10 bg-gradient-to-br from-[var(--blue-primary)]/20 to-[var(--blue-accent)]/20 rounded-xl flex items-center justify-center group-hover:from-[var(--blue-primary)]/30 group-hover:to-[var(--blue-accent)]/30 transition-all">
+        <div className="text-[var(--blue-primary)]">{icon}</div>
+      </div>
+      <div className="flex-1">
+        <div className="font-semibold text-sm" style={{ color: '#0A2342' }}>{label}</div>
+        {value && <div className="text-xs mt-0.5" style={{ color: 'rgba(10, 35, 66, 0.6)' }}>{value}</div>}
+      </div>
     </div>
     <div className="flex items-center gap-2">
-      {value && <span className="text-slate-400 text-sm">{value}</span>}
       {isToggle ? (
-        <div className="w-10 h-6 bg-slate-200 rounded-full relative">
-          <div className="absolute top-1 left-1 w-4 h-4 bg-white rounded-full shadow-sm" />
+        <div className="w-11 h-6 bg-slate-200 rounded-full relative transition-colors group-hover:bg-slate-300">
+          <div className="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform" />
         </div>
       ) : hasArrow ? (
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-slate-300">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4 group-hover:translate-x-1 transition-transform" style={{ color: 'rgba(10, 35, 66, 0.4)' }}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
         </svg>
       ) : null}
     </div>
-  </div>
+  </motion.div>
 );
 
 export const ProfilePage = () => {
@@ -79,39 +88,142 @@ export const ProfilePage = () => {
   return (
     <MobileLayout
       variant="profile"
-      sheetMarginTop="pt-[30px]"
+      sheetMarginTop="pt-24"
       headerHeight="h-[240px]"
     >
       {user && (
-        <div className="flex flex-col justify-start px-6 pb-4 text-blue-900 relative z-20">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-14 h-14 rounded-full bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-xl font-bold text-white shadow-lg shadow-blue-500/30">
-              {displayInitial}
-            </div>
-            <div>
-              <h1 className="text-lg font-bold bg-gradient-to-r from-blue-600 to-cyan-600 bg-clip-text text-transparent">{displayName}</h1>
-              <p className="text-sm text-blue-700 font-medium">{user.phoneNumber}</p>
+        <motion.div
+          className="flex flex-col justify-start px-6 pb-6 relative z-20"
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3 }}
+        >
+          <div className="glass rounded-2xl p-5 border border-white/30">
+            <div className="flex items-center gap-4">
+              <div className="relative">
+                <div className="absolute inset-0 bg-gradient-to-br from-[var(--blue-primary)] to-[var(--blue-accent)] rounded-2xl blur-lg opacity-40" />
+                <div className="relative w-16 h-16 bg-gradient-to-br from-[var(--blue-primary)] to-[var(--blue-accent)] rounded-2xl flex items-center justify-center text-2xl font-bold text-white">
+                  {displayInitial}
+                </div>
+              </div>
+              <div className="flex-1 min-w-0">
+                <h1 className="text-xl font-bold text-gradient-primary mb-1">{displayName}</h1>
+                <p className="text-sm font-medium" style={{ color: 'rgba(10, 35, 66, 0.7)' }}>{user.phoneNumber}</p>
+                {user.role && (
+                  <div className="mt-2">
+                    <span className="inline-block px-3 py-1 text-xs font-semibold rounded-full bg-gradient-to-r from-[var(--blue-primary)]/20 to-[var(--blue-accent)]/20 text-[var(--blue-primary)]">
+                      {roleLabel(user.role)}
+                    </span>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
-        </div>
+        </motion.div>
       )}
 
-      <div className="bg-white rounded-t-[30px] border-t-2 border-blue-200 min-h-[calc(100vh-200px)]">
+      <div className="glass-strong rounded-t-[30px] min-h-[calc(100vh-200px)]" style={{ boxShadow: 'none', border: 'none' }}>
         {!user ? (
-          <div className="flex flex-col items-center justify-center py-12 text-center space-y-4 px-6">
-            <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-full flex items-center justify-center text-3xl shadow-lg shadow-blue-500/30">
-              👤
+          <div className="flex flex-col items-center justify-center min-h-[calc(100vh-300px)] px-6 py-12">
+            {/* Decorative Background Elements */}
+            <div className="absolute inset-0 overflow-hidden pointer-events-none">
+              <div className="absolute top-20 left-1/2 -translate-x-1/2 w-64 h-64 bg-gradient-to-br from-[var(--blue-primary)]/20 to-[var(--blue-accent)]/20 rounded-full blur-3xl" />
+              <div className="absolute bottom-20 right-1/4 w-48 h-48 bg-gradient-to-tr from-[var(--blue-accent)]/15 to-transparent rounded-full blur-2xl" />
             </div>
-            <div>
-              <h3 className="text-lg font-bold text-slate-900">ยังไม่ได้เข้าสู่ระบบ</h3>
-              <p className="text-sm text-slate-500 mt-1">กรุณาเข้าสู่ระบบเพื่อใช้งาน</p>
+
+            {/* Main Content */}
+            <div className="relative z-10 w-full max-w-sm space-y-8">
+              {/* Icon Container with Glassmorphism */}
+              <div className="flex justify-center">
+                <div className="relative">
+                  {/* Glow Effect */}
+                  <div className="absolute inset-0 bg-gradient-to-br from-[var(--blue-primary)] to-[var(--blue-accent)] rounded-3xl blur-2xl opacity-40 animate-pulse" />
+                  {/* Glassmorphism Container */}
+                  <div className="relative glass-strong rounded-3xl p-6 border border-white/30">
+                    <div className="w-20 h-20 bg-gradient-to-br from-[var(--blue-primary)] to-[var(--blue-accent)] rounded-2xl flex items-center justify-center">
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-10 h-10 text-white">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Text Content */}
+              <div className="text-center space-y-3">
+                <h2 className="text-2xl font-bold text-gradient-primary">ยังไม่ได้เข้าสู่ระบบ</h2>
+                <p className="text-sm leading-relaxed" style={{ color: 'rgba(10, 35, 66, 0.7)' }}>
+                  กรุณาเข้าสู่ระบบเพื่อเข้าถึงข้อมูลส่วนตัว<br />และใช้งานฟีเจอร์ต่างๆ ของแอปพลิเคชัน
+                </p>
+              </div>
+
+              {/* Benefits Cards */}
+              <div className="space-y-3">
+                <div className="glass rounded-2xl p-4 border border-white/30">
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 bg-gradient-to-br from-[var(--blue-primary)]/20 to-[var(--blue-accent)]/20 rounded-xl flex items-center justify-center flex-shrink-0">
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 text-[var(--blue-primary)]">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75" />
+                      </svg>
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold mb-1" style={{ color: '#0A2342' }}>ดูตู้จดหมาย</h3>
+                      <p className="text-xs leading-relaxed" style={{ color: 'rgba(10, 35, 66, 0.6)' }}>
+                        ตรวจสอบและจัดการเรื่องร้องเรียนทั้งหมดของคุณ
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="glass rounded-2xl p-4 border border-white/30">
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 bg-gradient-to-br from-[var(--blue-primary)]/20 to-[var(--blue-accent)]/20 rounded-xl flex items-center justify-center flex-shrink-0">
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 text-[var(--blue-primary)]">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h11.25c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25zM6.75 12h.008v.008H6.75V12zm0 3h.008v.008H6.75V15zm0 3h.008v.008H6.75V18z" />
+                      </svg>
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold mb-1" style={{ color: '#0A2342' }}>ติดตามสถานะ</h3>
+                      <p className="text-xs leading-relaxed" style={{ color: 'rgba(10, 35, 66, 0.6)' }}>
+                        ติดตามความคืบหน้าของเรื่องร้องเรียนแบบเรียลไทม์
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="glass rounded-2xl p-4 border border-white/30">
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 bg-gradient-to-br from-[var(--blue-primary)]/20 to-[var(--blue-accent)]/20 rounded-xl flex items-center justify-center flex-shrink-0">
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 text-[var(--blue-primary)]">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                      </svg>
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold mb-1" style={{ color: '#0A2342' }}>แจ้งเรื่องร้องเรียน</h3>
+                      <p className="text-xs leading-relaxed" style={{ color: 'rgba(10, 35, 66, 0.6)' }}>
+                        ส่งเรื่องร้องเรียนใหม่ได้ทันทีผ่านระบบออนไลน์
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Login Button */}
+              <button
+                onClick={() => navigate('/login')}
+                className="w-full relative group"
+              >
+                {/* Button Glow */}
+                <div className="absolute inset-0 bg-gradient-to-r from-[var(--blue-primary)] to-[var(--blue-accent)] rounded-2xl blur-lg opacity-50 group-hover:opacity-75 transition-opacity" />
+                {/* Button */}
+                <div className="relative bg-gradient-to-r from-[var(--blue-primary)] to-[var(--blue-accent)] text-white font-semibold py-4 px-6 rounded-2xl transition-all active:scale-[0.98] flex items-center justify-center gap-2">
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" />
+                  </svg>
+                  <span>เข้าสู่ระบบ</span>
+                </div>
+              </button>
             </div>
-            <button
-              onClick={() => navigate('/login')}
-              className="px-6 py-2.5 bg-gradient-to-r from-blue-600 to-cyan-600 text-white rounded-xl font-semibold active:scale-95 transition-all shadow-lg shadow-blue-500/30"
-            >
-              เข้าสู่ระบบ
-            </button>
           </div>
         ) : (
           <div className="space-y-4 px-6 py-4">
@@ -187,12 +299,22 @@ export const ProfilePage = () => {
               />
             </Section>
 
-            <button 
+            <motion.button 
               onClick={handleLogout}
-              className="w-full bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-bold py-3 rounded-xl mb-8 active:scale-[0.98] transition-all shadow-lg shadow-red-500/30"
+              className="w-full relative group overflow-hidden mb-8"
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
             >
-              ออกจากระบบ
-            </button>
+              {/* Button Glow */}
+              <div className="absolute inset-0 bg-gradient-to-r from-red-600 to-red-700 rounded-2xl blur-lg opacity-50 group-hover:opacity-75 transition-opacity" />
+              {/* Button */}
+              <div className="relative bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-semibold py-4 px-6 rounded-2xl flex items-center justify-center gap-2 transition-all">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
+                </svg>
+                <span>ออกจากระบบ</span>
+              </div>
+            </motion.button>
           </div>
         )}
       </div>

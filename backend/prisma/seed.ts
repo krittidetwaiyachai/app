@@ -26,27 +26,32 @@ async function main() {
     departments[dept.name] = record.id;
   }
 
-  // Admin
+  // Admin (เบอร์เดิม)
   await prisma.user.upsert({
     where: { phoneNumber: '0811111111' },
-    update: {},
+    update: {
+      name: 'Admin',
+    },
     create: {
       email: 'admin@example.com',
       phoneNumber: '0811111111',
-      name: 'Admin User',
+      name: 'Admin',
       passwordHash,
       role: Role.ADMIN,
     },
   });
 
-  // Employee
+  // Officer วิศวกรรม (เบอร์เดิม)
   await prisma.user.upsert({
     where: { phoneNumber: '0822222222' },
-    update: {},
+    update: {
+      name: 'Officer วิศวกรรม',
+      departmentId: departments['ซ่อมบำรุง/วิศวกรรม'],
+    },
     create: {
-      email: 'employee@example.com',
+      email: 'officer.eng.old@example.com',
       phoneNumber: '0822222222',
-      name: 'Employee User',
+      name: 'Officer วิศวกรรม',
       passwordHash,
       role: Role.OFFICER,
       departmentId: departments['ซ่อมบำรุง/วิศวกรรม'],
@@ -107,14 +112,16 @@ async function main() {
     });
   }
 
-  // User
+  // Resident (เบอร์เดิม)
   await prisma.user.upsert({
     where: { phoneNumber: '0833333333' },
-    update: {},
+    update: {
+      name: 'Resident',
+    },
     create: {
-      email: 'user@example.com',
+      email: 'resident@example.com',
       phoneNumber: '0833333333',
-      name: 'General User',
+      name: 'Resident',
       passwordHash,
       role: Role.RESIDENT,
     },

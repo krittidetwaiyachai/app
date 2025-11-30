@@ -36,8 +36,8 @@ const phoneRolePresets: Record<
   }
 > = {
   '0811111111': { role: 'ADMIN', name: 'Admin' },
-  '0822222222': { role: 'OFFICER', name: 'Employee' },
-  '0833333333': { role: 'RESIDENT', name: 'User' },
+  '0822222222': { role: 'OFFICER', name: 'Officer วิศวกรรม' },
+  '0833333333': { role: 'RESIDENT', name: 'Resident' },
   '0844444444': { role: 'OFFICER', name: 'Officer วิศวกรรม' },
   '0855555555': { role: 'OFFICER', name: 'Officer สิ่งแวดล้อม' },
   '0866666666': { role: 'OFFICER', name: 'Officer รปภ.' },

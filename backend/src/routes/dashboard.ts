@@ -12,11 +12,15 @@ router.get('/summary', async (req: AuthRequest, res) => {
 
   if (user?.role === 'RESIDENT') {
     where.createdById = user.id;
+  } else if (user?.role === 'OFFICER' && user.departmentId) {
+    // เห็น complaint ที่เกี่ยวข้องกับฝ่ายตัวเอง
+    where.OR = [
+      { departmentId: user.departmentId },
+      { category: { departmentId: user.departmentId } },
+      { createdById: user.id }, // เห็น complaint ที่ตัวเองสร้าง
+    ];
   }
-
-  if (user?.role === 'OFFICER' && user.departmentId) {
-    where.departmentId = user.departmentId;
-  }
+  // ADMIN เห็นทุก complaint (ไม่มี filter)
 
   const [newCount, inProgress, resolved, closed] = await Promise.all([
     prisma.complaint.count({ where: { ...where, status: 'OPEN' } }),
@@ -34,10 +38,12 @@ router.get('/by-category', async (req: AuthRequest, res) => {
 
   if (user?.role === 'RESIDENT') {
     where.createdById = user.id;
-  }
-
-  if (user?.role === 'OFFICER' && user.departmentId) {
-    where.departmentId = user.departmentId;
+  } else if (user?.role === 'OFFICER' && user.departmentId) {
+    where.OR = [
+      { departmentId: user.departmentId },
+      { category: { departmentId: user.departmentId } },
+      { createdById: user.id },
+    ];
   }
 
   const grouped = await prisma.complaint.groupBy({
@@ -62,10 +68,12 @@ router.get('/by-department', async (req: AuthRequest, res) => {
 
   if (user?.role === 'RESIDENT') {
     where.createdById = user.id;
-  }
-
-  if (user?.role === 'OFFICER' && user.departmentId) {
-    where.departmentId = user.departmentId;
+  } else if (user?.role === 'OFFICER' && user.departmentId) {
+    where.OR = [
+      { departmentId: user.departmentId },
+      { category: { departmentId: user.departmentId } },
+      { createdById: user.id },
+    ];
   }
 
   const grouped = await prisma.complaint.groupBy({

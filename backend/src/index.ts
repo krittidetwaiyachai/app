@@ -8,6 +8,7 @@ import { categoryRouter } from './routes/categories';
 import { dashboardRouter } from './routes/dashboard';
 import { statsRouter } from './routes/stats';
 import { uploadRouter } from './routes/upload';
+import { notificationsRouter } from './routes/notifications';
 import path from 'path';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { apiLimiter, authLimiter } from './middleware/rateLimiter';
@@ -117,6 +118,7 @@ app.use('/api/categories', categoryRouter);
 app.use('/api/dashboard', dashboardRouter);
 app.use('/api/stats', statsRouter);
 app.use('/api/upload', uploadRouter);
+app.use('/api/notifications', notificationsRouter);
 
 // Error handling (must be last)
 app.use(notFoundHandler);

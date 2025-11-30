@@ -34,6 +34,25 @@ export const ComplaintDetailPage = () => {
     refetchOnWindowFocus: true,
   });
 
+  // Mark complaint as read when viewing
+  useEffect(() => {
+    if (id) {
+      const readIds = (() => {
+        try {
+          const stored = localStorage.getItem('complaint-read-ids');
+          return stored ? new Set(JSON.parse(stored)) : new Set();
+        } catch {
+          return new Set();
+        }
+      })();
+      
+      if (!readIds.has(id)) {
+        readIds.add(id);
+        localStorage.setItem('complaint-read-ids', JSON.stringify(Array.from(readIds)));
+      }
+    }
+  }, [id]);
+
   const mutation = useMutation({
     mutationFn: () => addActivity(id || '', { action: 'comment', comment: note }),
     onSuccess: () => {

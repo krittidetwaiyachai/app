@@ -5,9 +5,9 @@ const options: swaggerJsdoc.Options = {
   definition: {
     openapi: '3.0.0',
     info: {
-      title: 'เคหะ Connect API',
+      title: 'Report App API',
       version: '1.0.0',
-      description: 'API documentation for ระบบร้องเรียนการเคหะแห่งชาติ',
+      description: 'API documentation for Report App',
       contact: {
         name: 'API Support',
       },

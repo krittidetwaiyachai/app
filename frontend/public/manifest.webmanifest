@@ -1,6 +1,6 @@
 {
-  "name": "ร้องเรียนการเคหะแห่งชาติ",
-  "short_name": "ร้องเรียน",
+  "name": "Report App",
+  "short_name": "Report",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f8fafc",

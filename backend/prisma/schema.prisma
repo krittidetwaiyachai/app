@@ -20,6 +20,7 @@ model User {
   complaints         Complaint[]          @relation("UserComplaints")
   assignedComplaints Complaint[]          @relation("AssignedComplaints")
   activities         ComplaintActivity[]
+  notifications      Notification[]
   createdAt          DateTime             @default(now())
 }
 
@@ -40,6 +41,7 @@ model Complaint {
   assignee     User?               @relation("AssignedComplaints", fields: [assigneeId], references: [id])
   attachments  Attachment[]
   activities   ComplaintActivity[]
+  notifications Notification[]
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
 
@@ -117,4 +119,32 @@ model Department {
   users       User[]
   categories  ComplaintCategory[]
   complaints  Complaint[]
+}
+
+model Notification {
+  id          String      @id @default(cuid())
+  userId      String
+  user        User        @relation(fields: [userId], references: [id])
+  complaintId String?
+  complaint   Complaint?  @relation(fields: [complaintId], references: [id])
+  type        NotificationType
+  title       String
+  message     String
+  read        Boolean     @default(false)
+  createdAt   DateTime    @default(now())
+
+  @@index([userId])
+  @@index([complaintId])
+  @@index([read])
+  @@index([createdAt])
+  @@index([userId, read])
+}
+
+enum NotificationType {
+  COMPLAINT_CREATED
+  COMPLAINT_UPDATED
+  COMPLAINT_ASSIGNED
+  COMPLAINT_STATUS_CHANGED
+  COMPLAINT_COMMENT
+  SYSTEM
 }

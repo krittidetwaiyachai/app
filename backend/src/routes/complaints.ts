@@ -14,6 +14,11 @@ import {
 } from '../middleware/validation';
 import { complaintCreationLimiter } from '../middleware/rateLimiter';
 import logger from '../lib/logger';
+import { 
+  notifyComplaintCreated, 
+  notifyComplaintStatusChanged,
+  notifyComplaintAssigned 
+} from '../lib/notifications';
 
 const router = Router();
 
@@ -154,6 +159,11 @@ router.post('/', complaintCreationLimiter, validateCreateComplaint, async (req: 
       }
     });
 
+    // สร้าง notification เมื่อมี complaint ใหม่
+    await notifyComplaintCreated(complaint.id, req.user.id).catch(err => {
+      logger.error('Failed to create notification for new complaint', { error: err, complaintId: complaint.id });
+    });
+
     res.status(201).json(complaint);
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Internal Server Error';
@@ -265,6 +275,17 @@ router.patch('/:id/status', validateStatusUpdate, async (req: AuthRequest, res: 
       return;
     }
     
+    // ดึงข้อมูล complaint เดิมเพื่อเช็ค status เก่า
+    const oldComplaint = await prisma.complaint.findUnique({
+      where: { id: req.params.id },
+      select: { status: true },
+    });
+
+    if (!oldComplaint) {
+      res.status(404).json({ message: 'ไม่พบเรื่องร้องเรียน' });
+      return;
+    }
+    
     const { status } = req.body;
     const complaint = await prisma.complaint.update({
       where: { id: req.params.id },
@@ -279,6 +300,18 @@ router.patch('/:id/status', validateStatusUpdate, async (req: AuthRequest, res: 
         performedById: req.user.id,
       },
     });
+
+    // สร้าง notification เมื่อ status เปลี่ยน
+    if (oldComplaint.status !== status) {
+      await notifyComplaintStatusChanged(
+        req.params.id,
+        oldComplaint.status,
+        status,
+        req.user.id
+      ).catch(err => {
+        logger.error('Failed to create notification for status change', { error: err, complaintId: req.params.id });
+      });
+    }
     
     res.json(complaint);
   } catch (error) {
@@ -325,6 +358,11 @@ router.put('/:id/assign', validateAssign, async (req: AuthRequest, res: Response
       res.status(403).json({ message: 'Forbidden' });
       return;
     }
+
+    const oldComplaint = await prisma.complaint.findUnique({
+      where: { id: req.params.id },
+      select: { assigneeId: true },
+    });
     
     const complaint = await prisma.complaint.update({
       where: { id: req.params.id },
@@ -339,6 +377,13 @@ router.put('/:id/assign', validateAssign, async (req: AuthRequest, res: Response
         performedById: req.user.id,
       },
     });
+
+    // สร้าง notification เมื่อ complaint ถูกมอบหมาย
+    if (assigneeId && oldComplaint?.assigneeId !== assigneeId) {
+      await notifyComplaintAssigned(req.params.id, assigneeId, req.user.id).catch(err => {
+        logger.error('Failed to create notification for assignment', { error: err, complaintId: req.params.id });
+      });
+    }
     
     res.json(complaint);
   } catch (error) {

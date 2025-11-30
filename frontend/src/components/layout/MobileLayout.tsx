@@ -26,10 +26,10 @@ export const MobileLayout = ({
   return (
     <div className="min-h-screen flex flex-col relative overflow-x-hidden font-sans text-[var(--blue-dark)] bg-[var(--surface-base)]">
       {/* Layered glass gradient background */}
-      <div className="absolute inset-0 -z-10">
+      <div className="absolute inset-0 -z-10" style={{ willChange: 'transform', transform: 'translateZ(0)' }}>
         <div className="absolute inset-0 bg-[var(--surface-base)]" />
-        <div className="absolute top-[-10%] left-1/2 -translate-x-1/2 w-[85vw] h-[45vh] bg-gradient-to-br from-[rgba(26,115,232,0.25)] via-transparent to-transparent blur-[160px]" />
-        <div className="absolute bottom-[-5%] right-0 w-[60vw] h-[35vh] bg-gradient-to-tr from-[rgba(54,209,249,0.15)] via-transparent to-transparent blur-[120px]" />
+        <div className="absolute top-[-10%] left-1/2 -translate-x-1/2 w-[85vw] h-[45vh] bg-gradient-to-br from-[rgba(26,115,232,0.25)] via-transparent to-transparent blur-[100px]" style={{ willChange: 'transform', transform: 'translateZ(0)' }} />
+        <div className="absolute bottom-[-5%] right-0 w-[60vw] h-[35vh] bg-gradient-to-tr from-[rgba(54,209,249,0.15)] via-transparent to-transparent blur-[80px]" style={{ willChange: 'transform', transform: 'translateZ(0)' }} />
       </div>
       
       {/* Modern Top Navigation */}
@@ -68,6 +68,7 @@ export const MobileLayout = ({
                 : `bg-transparent ${contentPaddingX} ${contentPaddingTop}`
           }
         `}
+        style={{ willChange: 'transform', transform: 'translateZ(0)' }}
       >
         {children}
       </main>

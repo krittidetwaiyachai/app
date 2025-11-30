@@ -27,6 +27,19 @@ body {
   overflow-x: hidden;
   min-height: 100vh;
   color: var(--blue-dark);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scroll-behavior: smooth;
+}
+
+/* Performance optimization for scrolling */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
 }
 
 #root {
@@ -35,42 +48,39 @@ body {
   flex-direction: column;
 }
 
-/* Custom Scrollbar for Webkit - Modern Design */
+/* Hide Scrollbar */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  display: none;
+  width: 0;
+  height: 0;
 }
-::-webkit-scrollbar-track {
-  background: rgba(226, 232, 240, 0.5);
-  border-radius: 10px;
-}
-::-webkit-scrollbar-thumb {
-  background: linear-gradient(135deg, var(--blue-primary), var(--blue-accent));
-  border-radius: 10px;
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(135deg, #0056C9, var(--blue-accent));
-  background-clip: padding-box;
+* {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
 }
 
 /* Glassmorphism + Bento utilities */
 @layer utilities {
   .glass {
     background: linear-gradient(135deg, rgba(26, 115, 232, 0.14), rgba(255, 255, 255, 0.08));
-    backdrop-filter: blur(24px) saturate(160%);
-    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    backdrop-filter: blur(16px) saturate(160%);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
     border: 1px solid rgba(255, 255, 255, 0.3);
     box-shadow: var(--shadow-soft);
+    will-change: transform;
+    transform: translateZ(0);
+    contain: layout style paint;
   }
   
   .glass-strong {
     background: linear-gradient(165deg, rgba(26, 115, 232, 0.25), rgba(255, 255, 255, 0.12));
-    backdrop-filter: blur(32px) saturate(180%);
-    -webkit-backdrop-filter: blur(32px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
     border: 1px solid rgba(255, 255, 255, 0.35);
     box-shadow: var(--shadow-strong);
+    will-change: transform;
+    transform: translateZ(0);
+    contain: layout style paint;
   }
   
   .glass-dark {
