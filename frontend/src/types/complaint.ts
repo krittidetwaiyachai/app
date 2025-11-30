@@ -15,6 +15,14 @@ export interface Complaint {
   projectId?: string | null;
   assigneeId?: string;
   attachments?: Attachment[];
+  // Geolocation
+  latitude?: number | null;
+  longitude?: number | null;
+  // SLA & Tracking
+  slaHours?: number | null;
+  dueDate?: string | null;
+  isOverdue?: boolean;
+  resolvedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -39,6 +47,9 @@ export interface ComplaintPayload {
   departmentId?: string;
   projectId?: string;
   attachments?: { url: string; type: string }[];
+  // Geolocation
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export interface ComplaintActivity {

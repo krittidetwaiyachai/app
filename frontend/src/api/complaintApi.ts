@@ -84,6 +84,26 @@ export const getDashboardByCategory = async () => {
   return res.data;
 };
 
+export const getDashboardTrends = async (days: number = 30) => {
+  const res = await apiClient.get('/dashboard/trends', { params: { days } });
+  return res.data;
+};
+
+export const getDashboardHeatmap = async (days: number = 30) => {
+  const res = await apiClient.get('/dashboard/heatmap', { params: { days } });
+  return res.data;
+};
+
+export const getDashboardPerformance = async () => {
+  const res = await apiClient.get('/dashboard/performance');
+  return res.data;
+};
+
+export const getDashboardOverdue = async () => {
+  const res = await apiClient.get<{ count: number }>('/dashboard/overdue');
+  return res.data;
+};
+
 // อัพโหลดรูปภาพ
 export const uploadImage = async (file: File): Promise<{ url: string; type: string }> => {
   const formData = new FormData();

@@ -4,10 +4,14 @@ import { addActivity, getComplaint, updateComplaintStatus, addInternalNote, assi
 import { MobileLayout } from '../components/layout/MobileLayout';
 import { StatusBadge } from '../components/badges/StatusBadge';
 import { formatDate, translatePriority } from '../utils/format';
+import { formatDueDate, getSLAStatus, getRemainingHours, formatSLAHours } from '../utils/sla';
 import { useState, useRef, useEffect } from 'react';
 import { queryClient } from '../store/queryClient';
 import { useAuth } from '../hooks/useAuth';
 import { ImageGallery } from '../components/ui/ImageGallery';
+import { MapContainer, TileLayer, Marker } from 'react-leaflet';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 
 export const ComplaintDetailPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -235,14 +239,76 @@ export const ComplaintDetailPage = () => {
               className="mt-3 flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-blue-100 to-cyan-100 hover:from-blue-200 hover:to-cyan-200 text-blue-700 rounded-lg text-xs font-medium transition-all shadow-sm"
             >
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 3.182l-5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 3.182l-1.409 1.409m-1.5-1.5l-1.409 1.409a2.25 2.25 0 01-3.182-3.182l1.409-1.409M6.75 21H3.375c-.621 0-1.125-.504-1.125-1.125V16.5m13.5 4.5H9.75m-4.5 0V9.75m0 0H6m-2.25 0h2.25M6 9.75H3.375c-.621 0-1.125.504-1.125 1.125v6.75c0 .621.504 1.125 1.125 1.125H6m0 0h2.25m-2.25 0v-6.75m0 6.75v6.75m0 0h2.25m-2.25 0H9.75m0 0v-6.75m0 6.75v6.75m0 0h2.25m-2.25 0H9.75" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 3.182l-5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 3.182l-1.409 1.409m-1.5-1.5l-1.409-1.409a2.25 2.25 0 01-3.182-3.182l1.409-1.409M6.75 21H3.375c-.621 0-1.125-.504-1.125-1.125V16.5m13.5 4.5H9.75m-4.5 0V9.75m0 0H6m-2.25 0h2.25M6 9.75H3.375c-.621 0-1.125.504-1.125 1.125v6.75c0 .621.504 1.125 1.125 1.125H6m0 0h2.25m-2.25 0v-6.75m0 6.75v6.75m0 0h2.25m-2.25 0H9.75m0 0v-6.75m0 6.75v6.75m0 0h2.25m-2.25 0H9.75" />
               </svg>
               ดูรูปภาพ ({data.attachments.length} รูป)
             </button>
           )}
+          {/* SLA Info */}
+          {data.dueDate && (data.status === 'OPEN' || data.status === 'IN_PROGRESS') && (
+            <div className={`mt-3 p-3 rounded-lg border-2 ${
+              data.isOverdue 
+                ? 'bg-red-50 border-red-300' 
+                : getSLAStatus(data.dueDate, data.isOverdue, data.status) === 'warning'
+                ? 'bg-orange-50 border-orange-300'
+                : 'bg-blue-50 border-blue-300'
+            }`}>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className={`w-5 h-5 ${
+                    data.isOverdue ? 'text-red-600' : 
+                    getSLAStatus(data.dueDate, data.isOverdue, data.status) === 'warning' ? 'text-orange-600' : 
+                    'text-blue-600'
+                  }`}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  <span className={`text-sm font-semibold ${
+                    data.isOverdue ? 'text-red-700' : 
+                    getSLAStatus(data.dueDate, data.isOverdue, data.status) === 'warning' ? 'text-orange-700' : 
+                    'text-blue-700'
+                  }`}>
+                    {data.isOverdue ? '⚠️ เกินกำหนด SLA' : `⏰ กำหนด SLA: ${formatDueDate(data.dueDate)}`}
+                  </span>
+                </div>
+                <span className={`text-xs font-bold px-2 py-1 rounded ${
+                  data.isOverdue ? 'bg-red-200 text-red-800' : 
+                  getSLAStatus(data.dueDate, data.isOverdue, data.status) === 'warning' ? 'bg-orange-200 text-orange-800' : 
+                  'bg-blue-200 text-blue-800'
+                }`}>
+                  {data.isOverdue ? 'เกินกำหนด' : `เหลือ ${formatSLAHours(getRemainingHours(data.dueDate))}`}
+                </span>
+              </div>
+              {data.slaHours && (
+                <p className="text-xs text-slate-600 mt-1">SLA: {data.slaHours} ชั่วโมง</p>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="px-6 py-4 space-y-4">
+
+        {/* แผนที่ตำแหน่ง - ถ้ามีพิกัด */}
+        {data.latitude && data.longitude && (
+          <div className="bg-white rounded-xl p-4 border border-slate-200">
+            <div className="font-bold text-sm text-slate-900 mb-3">ตำแหน่งที่เกิดเหตุ</div>
+            <div className="w-full h-64 rounded-lg overflow-hidden border-2 border-slate-200">
+              <MapContainer
+                center={[data.latitude, data.longitude]}
+                zoom={15}
+                style={{ height: '100%', width: '100%' }}
+              >
+                <TileLayer
+                  attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                />
+                <Marker position={[data.latitude, data.longitude]} />
+              </MapContainer>
+            </div>
+            <p className="mt-2 text-xs text-slate-600">
+              พิกัด: {data.latitude.toFixed(6)}, {data.longitude.toFixed(6)}
+            </p>
+          </div>
+        )}
 
         {/* รายละเอียดผู้แจ้ง - เฉพาะพนักงานขึ้นไป */}
         {isOfficer && (data.createdByName || data.createdBy) && (
@@ -404,7 +470,14 @@ export const ComplaintDetailPage = () => {
                   <div className="flex justify-between items-start text-xs text-slate-600">
                     <span>
                       {act.performedBy?.department?.name || act.performedBy?.name || 'ระบบ'}
-                      {isInternal && <span className="ml-2 text-yellow-700 font-semibold">🔒 บันทึกภายใน</span>}
+                      {isInternal && (
+                        <span className="ml-2 text-yellow-700 font-semibold flex items-center gap-1">
+                          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                          </svg>
+                          บันทึกภายใน
+                        </span>
+                      )}
                     </span>
                     <div className="flex items-center gap-2">
                       <span>{formatDate(act.createdAt)}</span>
@@ -482,7 +555,12 @@ export const ComplaintDetailPage = () => {
         {/* Internal Note (OFFICER only) */}
         {isOfficer && (
           <div className="bg-yellow-50 border-l-4 border-yellow-500 p-4 space-y-3">
-            <div className="font-bold text-sm text-yellow-900">🔒 บันทึกภายใน</div>
+            <div className="font-bold text-sm text-yellow-900 flex items-center gap-1">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+              </svg>
+              บันทึกภายใน
+            </div>
             <textarea
               className="w-full border-2 border-slate-300 rounded px-3 py-2 text-sm focus:border-yellow-500 focus:ring-2 focus:ring-yellow-200"
               rows={3}

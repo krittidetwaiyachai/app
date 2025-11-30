@@ -3,6 +3,7 @@ import type { Complaint } from '../../types/complaint';
 import { StatusBadge } from '../badges/StatusBadge';
 import { formatDate, translatePriority } from '../../utils/format';
 import { ImageGallery } from '../ui/ImageGallery';
+import { getSLAStatus, getRemainingHours, formatSLAHours } from '../../utils/sla';
 
 export const ComplaintListItem = ({
   item,
@@ -36,10 +37,22 @@ export const ComplaintListItem = ({
         <span className="absolute inset-y-5 left-5 w-1 rounded-full bg-gradient-to-b from-[var(--blue-primary)] to-[var(--blue-accent)]" aria-hidden />
         <div className="min-w-0 flex-1 pl-6">
           <div className="flex items-start justify-between gap-3 mb-3">
-            <div>
-              <p className="text-xs font-semibold tracking-[0.2em] uppercase text-slate-400 mb-1">
-                #{data.id.slice(0, 8).toUpperCase()}
-              </p>
+            <div className="flex-1">
+              <div className="flex items-center gap-2 mb-1">
+                <p className="text-xs font-semibold tracking-[0.2em] uppercase text-slate-400">
+                  #{data.id.slice(0, 8).toUpperCase()}
+                </p>
+                {data.isOverdue && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-500 text-white animate-pulse">
+                    เกินกำหนด
+                  </span>
+                )}
+                {!data.isOverdue && data.dueDate && getSLAStatus(data.dueDate, data.isOverdue, data.status) === 'warning' && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-500 text-white">
+                    ใกล้กำหนด
+                  </span>
+                )}
+              </div>
               <h3 className="font-semibold text-lg text-[var(--blue-dark)] line-clamp-2">{data.title}</h3>
             </div>
             <StatusBadge status={data.status} />
@@ -63,6 +76,18 @@ export const ComplaintListItem = ({
               </svg>
               อัปเดต: {formatDate(data.updatedAt)}
             </span>
+            {data.dueDate && (data.status === 'OPEN' || data.status === 'IN_PROGRESS') && (
+              <span className={`flex items-center gap-1 font-semibold ${
+                data.isOverdue ? 'text-red-600' : 
+                getSLAStatus(data.dueDate, data.isOverdue, data.status) === 'warning' ? 'text-orange-600' : 
+                'text-slate-600'
+              }`}>
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3.5 h-3.5">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                {data.isOverdue ? 'เกินกำหนด' : `เหลือ ${formatSLAHours(getRemainingHours(data.dueDate))}`}
+              </span>
+            )}
             <span className="flex items-center gap-1 font-mono text-[var(--blue-dark)]/70">
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3.5 h-3.5 text-[var(--blue-primary)]">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M16 17l-4 4m0 0l-4-4m4 4V3" />

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, NavLink } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../../hooks/useAuth';
+import { useNotificationSSE } from '../../hooks/useNotificationSSE';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getNotifications, getUnreadCount, markNotificationAsRead, markAllNotificationsAsRead } from '../../api/notificationApi';
 import type { Notification } from '../../api/notificationApi';
@@ -78,21 +79,22 @@ export const TopNav = () => {
   const notificationRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
 
-  // ดึงข้อมูล notifications
+  // ใช้ SSE สำหรับ real-time notifications (แทน polling)
+  useNotificationSSE();
+
+  // ดึงข้อมูล notifications (initial load only, updates via SSE)
   const { data: notificationsData } = useQuery({
     queryKey: ['notifications'],
     queryFn: () => getNotifications({ limit: 20 }),
     enabled: !!token && !!user, // Only fetch if both token and user exist
-    refetchInterval: 30000, // Refetch every 30 seconds
     retry: false, // Don't retry on 401 errors
   });
 
-  // ดึงจำนวน unread
+  // ดึงจำนวน unread (initial load only, updates via SSE)
   const { data: unreadCountData } = useQuery({
     queryKey: ['notifications', 'unread-count'],
     queryFn: getUnreadCount,
     enabled: !!token && !!user, // Only fetch if both token and user exist
-    refetchInterval: 30000,
     retry: false, // Don't retry on 401 errors
   });
 

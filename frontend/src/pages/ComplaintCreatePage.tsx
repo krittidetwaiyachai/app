@@ -45,7 +45,7 @@ export const ComplaintCreatePage = () => {
             </div>
           </div>
         </div>
-        <div className="px-6 py-4">
+        <div className="px-6 py-4" style={{ overflow: 'visible' }}>
 
           {isLoading && <div className="text-sm text-slate-400 text-center py-4">กำลังโหลดหมวดปัญหา...</div>}
           

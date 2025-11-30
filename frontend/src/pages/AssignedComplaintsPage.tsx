@@ -68,7 +68,11 @@ export const AssignedComplaintsPage = () => {
             <div className="text-center py-12 text-slate-400 text-sm">กำลังโหลด...</div>
           ) : complaints.length === 0 ? (
             <div className="text-center py-12">
-              <div className="text-5xl mb-3">📭</div>
+              <div className="flex justify-center mb-3">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-16 h-16 text-slate-300">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                </svg>
+              </div>
               <h3 className="text-lg font-bold text-slate-700 mb-1">ไม่มีงานที่ได้รับมอบหมาย</h3>
               <p className="text-sm text-slate-500">คุณยังไม่มีงานที่ต้องดำเนินการในขณะนี้</p>
             </div>

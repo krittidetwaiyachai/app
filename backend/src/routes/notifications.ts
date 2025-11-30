@@ -2,10 +2,22 @@ import { Router, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { requireAuth, AuthRequest } from '../middleware/auth';
 import { Prisma } from '@prisma/client';
+import { registerSSEConnection } from '../lib/sse';
 
 const router = Router();
 
 router.use(requireAuth);
+
+// SSE endpoint for real-time notifications
+router.get('/stream', (req: AuthRequest, res: Response) => {
+  const userId = req.user!.id;
+  registerSSEConnection(userId, res);
+  
+  // Handle client disconnect
+  req.on('close', () => {
+    res.end();
+  });
+});
 
 // GET /api/notifications - ดึง notifications ของ user
 router.get('/', async (req: AuthRequest, res: Response) => {

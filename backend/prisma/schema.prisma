@@ -42,6 +42,14 @@ model Complaint {
   attachments  Attachment[]
   activities   ComplaintActivity[]
   notifications Notification[]
+  // Geolocation
+  latitude     Float?
+  longitude    Float?
+  // SLA & Tracking
+  slaHours     Int?                // SLA in hours (e.g., 4 for urgent, 24 for high, 48 for medium, 72 for low)
+  dueDate      DateTime?           // Calculated: createdAt + slaHours
+  isOverdue    Boolean             @default(false)
+  resolvedAt   DateTime?           // When status changed to RESOLVED
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
 
@@ -54,6 +62,8 @@ model Complaint {
   @@index([status, priority])
   @@index([createdAt])
   @@index([updatedAt])
+  @@index([dueDate])
+  @@index([isOverdue])
 }
 
 model ComplaintCategory {

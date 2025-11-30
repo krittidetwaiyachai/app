@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 
 type Option = {
   value: string;
@@ -17,13 +18,16 @@ type SelectProps = {
 export const Select = ({ options, value, onChange, placeholder = 'Select...', className = '', disabled = false }: SelectProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   const selectedOption = options.find((opt) => opt.value === value);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
+        if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+          setIsOpen(false);
+        }
       }
     };
 
@@ -31,8 +35,40 @@ export const Select = ({ options, value, onChange, placeholder = 'Select...', cl
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  // Calculate dropdown position
+  const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0, width: 0 });
+
+  // Update dropdown position when opened or scrolled
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const updatePosition = () => {
+      if (containerRef.current) {
+        const rect = containerRef.current.getBoundingClientRect();
+        // Use fixed positioning - calculate from viewport, not document
+        setDropdownPosition({
+          top: rect.bottom + 8, // No need to add scrollY for fixed positioning
+          left: rect.left, // No need to add scrollX for fixed positioning
+          width: rect.width,
+        });
+      }
+    };
+
+    // Update position immediately
+    updatePosition();
+
+    // Update position on scroll or resize
+    window.addEventListener('scroll', updatePosition, true);
+    window.addEventListener('resize', updatePosition);
+
+    return () => {
+      window.removeEventListener('scroll', updatePosition, true);
+      window.removeEventListener('resize', updatePosition);
+    };
+  }, [isOpen]);
+
   return (
-    <div className={`relative ${className}`} ref={containerRef}>
+    <div className={`relative ${className}`} ref={containerRef} style={{ zIndex: 1000 }}>
       <button
         type="button"
         onClick={() => !disabled && setIsOpen(!isOpen)}
@@ -56,8 +92,16 @@ export const Select = ({ options, value, onChange, placeholder = 'Select...', cl
         </svg>
       </button>
 
-      {isOpen && (
-        <div className="absolute z-50 w-full mt-2 bg-white rounded-xl shadow-large border-2 border-slate-200 max-h-60 overflow-auto animate-scale-in">
+      {isOpen && createPortal(
+        <div
+          ref={dropdownRef}
+          className="fixed bg-white rounded-xl shadow-2xl border-2 border-slate-200 max-h-60 overflow-auto z-[99999]"
+          style={{
+            top: `${dropdownPosition.top}px`,
+            left: `${dropdownPosition.left}px`,
+            width: `${dropdownPosition.width}px`,
+          }}
+        >
           {options.map((option) => (
             <button
               key={option.value}
@@ -80,7 +124,8 @@ export const Select = ({ options, value, onChange, placeholder = 'Select...', cl
               ไม่มีข้อมูล
             </div>
           )}
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

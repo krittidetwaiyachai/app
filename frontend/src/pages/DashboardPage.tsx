@@ -3,8 +3,11 @@ import { MobileLayout } from '../components/layout/MobileLayout';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { LoginRequiredModal } from '../components/ui/LoginRequiredModal';
-import { getDashboardSummary, getDashboardByCategory } from '../api/complaintApi';
+import { getDashboardSummary, getDashboardByCategory, getDashboardOverdue } from '../api/complaintApi';
 import { SimpleBarChart } from '../components/charts/SimpleBarChart';
+import { TrendChart } from '../components/charts/TrendChart';
+import { HeatmapChart } from '../components/charts/HeatmapChart';
+import { PerformanceTable } from '../components/charts/PerformanceTable';
 
 const formatThaiDate = (date: Date) => {
   const thaiMonths = [
@@ -27,7 +30,9 @@ export const DashboardPage = () => {
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [summary, setSummary] = useState({ new: 0, inProgress: 0, resolved: 0, closed: 0 });
   const [byCategory, setByCategory] = useState<{ categoryId: string; name: string; total: number }[]>([]);
+  const [overdueCount, setOverdueCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -47,12 +52,14 @@ export const DashboardPage = () => {
   const loadDashboardData = async () => {
     try {
       setLoading(true);
-      const [summaryData, categoryData] = await Promise.all([
+      const [summaryData, categoryData, overdueData] = await Promise.all([
         getDashboardSummary(),
-        getDashboardByCategory()
+        getDashboardByCategory(),
+        getDashboardOverdue().catch(() => ({ count: 0 }))
       ]);
       setSummary(summaryData);
       setByCategory(categoryData);
+      setOverdueCount(overdueData.count);
     } catch (error) {
       console.error('Failed to load dashboard data:', error);
     } finally {
@@ -175,17 +182,47 @@ export const DashboardPage = () => {
                 </div>
               </div>
 
-              <div className="bg-white rounded-2xl p-4 border border-slate-200/50">
-                <h3 className="text-sm font-semibold mb-2" style={{ color: '#0A2342' }}>ปิดแล้ว</h3>
-                <div className="text-4xl font-bold mb-2" style={{ color: '#1A73E8' }}>
-                  {loading ? '...' : summary.closed}
+              <div className={`rounded-2xl p-4 border-2 ${
+                overdueCount > 0 ? 'bg-red-50 border-red-300' : 'bg-white border-slate-200/50'
+              }`}>
+                <h3 className="text-sm font-semibold mb-2" style={{ color: '#0A2342' }}>
+                  {overdueCount > 0 ? '⚠️ เกินกำหนด' : 'ปิดแล้ว'}
+                </h3>
+                <div className={`text-4xl font-bold mb-2 ${
+                  overdueCount > 0 ? 'text-red-600' : 'text-[#1A73E8]'
+                }`}>
+                  {loading ? '...' : overdueCount > 0 ? overdueCount : summary.closed}
                 </div>
                 <div className="text-xs" style={{ color: 'rgba(10, 35, 66, 0.7)' }}>
-                  <span>ปิดแล้ว</span>
+                  <span>{overdueCount > 0 ? 'เกินกำหนด SLA' : 'ปิดแล้ว'}</span>
                 </div>
               </div>
             </div>
           </div>
+
+          {/* Advanced Analytics - สำหรับ ADMIN/OFFICER */}
+          {(user?.role === 'ADMIN' || user?.role === 'OFFICER') && (
+            <div className="mb-6">
+              <div className="flex items-center justify-between mb-4">
+                <div className="text-xs font-bold uppercase tracking-wider" style={{ color: 'rgba(10, 35, 66, 0.7)' }}>
+                  การวิเคราะห์ขั้นสูง
+                </div>
+                <button
+                  onClick={() => setShowAdvanced(!showAdvanced)}
+                  className="px-4 py-2 text-sm font-semibold rounded-xl bg-gradient-to-r from-[var(--blue-primary)] to-[var(--blue-accent)] text-white hover:opacity-90 transition-opacity"
+                >
+                  {showAdvanced ? 'ซ่อน' : 'แสดง'}
+                </button>
+              </div>
+              {showAdvanced && (
+                <div className="space-y-6">
+                  <TrendChart days={30} />
+                  <HeatmapChart days={30} />
+                  <PerformanceTable />
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Quick Actions */}
           <div className="mb-6">

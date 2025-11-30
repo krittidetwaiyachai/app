@@ -1,5 +1,6 @@
 import { prisma } from './prisma';
 import { NotificationType } from '@prisma/client';
+import { sendNotificationToUser } from './sse';
 
 interface CreateNotificationParams {
   userId: string;
@@ -22,7 +23,23 @@ export async function createNotification(params: CreateNotificationParams) {
         title: params.title,
         message: params.message,
       },
+      include: {
+        complaint: {
+          select: {
+            id: true,
+            title: true,
+            status: true,
+          },
+        },
+      },
     });
+    
+    // Send SSE event to user if connected
+    sendNotificationToUser(params.userId, {
+      type: 'new_notification',
+      notification,
+    });
+    
     return notification;
   } catch (error) {
     console.error('Error creating notification:', error);
@@ -48,9 +65,27 @@ export async function createNotificationsForUsers(
             title: params.title,
             message: params.message,
           },
+          include: {
+            complaint: {
+              select: {
+                id: true,
+                title: true,
+                status: true,
+              },
+            },
+          },
         })
       )
     );
+    
+    // Send SSE events to all connected users
+    notifications.forEach((notification) => {
+      sendNotificationToUser(notification.userId, {
+        type: 'new_notification',
+        notification,
+      });
+    });
+    
     return notifications;
   } catch (error) {
     console.error('Error creating notifications for users:', error);

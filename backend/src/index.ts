@@ -9,12 +9,14 @@ import { dashboardRouter } from './routes/dashboard';
 import { statsRouter } from './routes/stats';
 import { uploadRouter } from './routes/upload';
 import { notificationsRouter } from './routes/notifications';
+import { exportRouter } from './routes/export';
 import path from 'path';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { apiLimiter, authLimiter } from './middleware/rateLimiter';
 import logger from './lib/logger';
 import { env } from './lib/env';
 import { swaggerSpec } from './config/swagger';
+import { checkAndUpdateOverdue } from './lib/overdueChecker';
 
 dotenv.config();
 
@@ -119,6 +121,7 @@ app.use('/api/dashboard', dashboardRouter);
 app.use('/api/stats', statsRouter);
 app.use('/api/upload', uploadRouter);
 app.use('/api/notifications', notificationsRouter);
+app.use('/api/export', exportRouter);
 
 // Error handling (must be last)
 app.use(notFoundHandler);
@@ -130,5 +133,19 @@ app.listen(env.PORT, '0.0.0.0', () => {
     environment: env.NODE_ENV,
     port: env.PORT,
     networkAccess: true,
+  });
+
+  // Start periodic overdue checker (every 15 minutes)
+  setInterval(async () => {
+    try {
+      await checkAndUpdateOverdue();
+    } catch (error) {
+      logger.error('Error in overdue checker', { error });
+    }
+  }, 15 * 60 * 1000); // 15 minutes
+
+  // Run once on startup
+  checkAndUpdateOverdue().catch((error) => {
+    logger.error('Error in initial overdue check', { error });
   });
 });

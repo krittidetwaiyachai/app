@@ -4,8 +4,9 @@ import { getComplaints, getCategories } from '../api/complaintApi';
 import { ComplaintListItem } from '../components/lists/ComplaintListItem';
 import { MobileLayout } from '../components/layout/MobileLayout';
 import { useAuth } from '../hooks/useAuth';
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo } from 'react';
 import { formatDate } from '../utils/format';
+import { Select } from '../components/ui/Select';
 
 type SortOption = 'date-desc' | 'date-asc';
 
@@ -24,12 +25,8 @@ export const TrackStatusPage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [sortBy, setSortBy] = useState<SortOption>('date-desc');
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState('');
-  const [isSortOpen, setIsSortOpen] = useState(false);
-  const [isCategoryOpen, setIsCategoryOpen] = useState(false);
-  const sortRef = useRef<HTMLDivElement>(null);
-  const categoryRef = useRef<HTMLDivElement>(null);
   
   // ดึงข้อมูล categories
   const { data: categoriesData } = useQuery({
@@ -37,22 +34,6 @@ export const TrackStatusPage = () => {
     queryFn: getCategories,
   });
 
-  // ปิด dropdown เมื่อคลิกข้างนอก
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (sortRef.current && !sortRef.current.contains(event.target as Node)) {
-        setIsSortOpen(false);
-      }
-      if (categoryRef.current && !categoryRef.current.contains(event.target as Node)) {
-        setIsCategoryOpen(false);
-      }
-    };
-
-    if (isSortOpen || isCategoryOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-      return () => document.removeEventListener('mousedown', handleClickOutside);
-    }
-  }, [isSortOpen, isCategoryOpen]);
   
   const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ['complaints'],
@@ -66,7 +47,7 @@ export const TrackStatusPage = () => {
     let items = data?.items || [];
     
     // กรองตามประเภทที่เลือก
-    if (selectedCategory) {
+    if (selectedCategory && selectedCategory !== '') {
       items = items.filter((item) => item.categoryId === selectedCategory);
     }
 
@@ -217,117 +198,28 @@ export const TrackStatusPage = () => {
           </div>
 
           <div className="flex flex-col gap-3 md:flex-row md:items-center">
-            <div className="relative flex-1" ref={categoryRef}>
-              <button
-                onClick={() => setIsCategoryOpen(!isCategoryOpen)}
-                className="w-full flex items-center justify-between gap-2 px-4 py-3 panel-solid rounded-2xl text-sm font-semibold hover:bg-white transition-colors"
-                style={{ color: '#0A2342' }}
-              >
-                <span className="flex items-center gap-2">
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4" style={{ color: '#1A73E8' }}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 01-.659 1.591l-5.432 5.432a2.25 2.25 0 00-.659 1.591v2.927a2.25 2.25 0 01-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 00-.659-1.591L3.659 7.409A2.25 2.25 0 013 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0112 3z" />
-                  </svg>
-                  <span className="truncate">{selectedCategory ? categoriesData?.find(c => c.id === selectedCategory)?.name || 'เลือกประเภท' : 'เลือกประเภท'}</span>
-                </span>
-                <svg 
-                  xmlns="http://www.w3.org/2000/svg" 
-                  viewBox="0 0 20 20" 
-                  fill="currentColor" 
-                  className={`w-4 h-4 transition-transform duration-300 ${isCategoryOpen ? 'rotate-180' : ''}`}
-                >
-                  <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" />
-                </svg>
-              </button>
-
-              {isCategoryOpen && (
-                <div className="absolute top-full left-0 mt-2 w-full glass-strong rounded-2xl shadow-xl z-50 overflow-hidden max-h-60 overflow-y-auto">
-                  <button
-                    onClick={() => {
-                      setSelectedCategory(null);
-                      setIsCategoryOpen(false);
-                    }}
-                    className={`w-full text-left px-4 py-2.5 text-sm transition-all ${
-                      !selectedCategory
-                        ? 'bg-[rgba(26,115,232,0.15)] font-semibold' 
-                        : 'hover:bg-white/30'
-                    }`}
-                    style={{ color: '#0A2342' }}
-                  >
-                    ทั้งหมด
-                  </button>
-                  {categoriesData?.map((category) => (
-                    <button
-                      key={category.id}
-                      onClick={() => {
-                        setSelectedCategory(category.id);
-                        setIsCategoryOpen(false);
-                      }}
-                      className={`w-full text-left px-4 py-2.5 text-sm transition-all ${
-                        selectedCategory === category.id
-                          ? 'bg-[rgba(26,115,232,0.15)] font-semibold' 
-                          : 'hover:bg-white/30'
-                      }`}
-                      style={{ color: '#0A2342' }}
-                    >
-                      {category.name}
-                    </button>
-                  ))}
-                </div>
-              )}
+            <div className="flex-1">
+              <Select
+                options={[
+                  { value: '', label: 'ทั้งหมด' },
+                  ...(categoriesData?.map(c => ({ value: c.id, label: c.name })) || [])
+                ]}
+                value={selectedCategory}
+                onChange={(value) => setSelectedCategory(value)}
+                placeholder="เลือกประเภท"
+              />
             </div>
 
-            <div className="relative" ref={sortRef}>
-              <button
-                onClick={() => setIsSortOpen(!isSortOpen)}
-                className="flex items-center gap-2 px-4 py-3 panel-solid rounded-2xl text-sm font-semibold hover:bg-white transition-colors"
-                style={{ color: '#0A2342' }}
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4" style={{ color: '#1A73E8' }}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 4.5h14.25M3 9h9.75M3 13.5h9.75m4.5-4.5v12m0 0l-3.75-3.75M17.25 21L21 17.25" />
-                </svg>
-                <span>เรียงตาม</span>
-                <svg 
-                  xmlns="http://www.w3.org/2000/svg" 
-                  viewBox="0 0 20 20" 
-                  fill="currentColor" 
-                  className={`w-4 h-4 transition-transform duration-300 ${isSortOpen ? 'rotate-180' : ''}`}
-                >
-                  <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" />
-                </svg>
-              </button>
-
-              {isSortOpen && (
-                <div className="absolute top-full right-0 mt-2 w-52 glass-strong rounded-2xl shadow-xl z-50 overflow-hidden">
-                  <button
-                    onClick={() => {
-                      setSortBy('date-desc');
-                      setIsSortOpen(false);
-                    }}
-                    className={`w-full text-left px-4 py-2.5 text-sm transition-all ${
-                      sortBy === 'date-desc' 
-                        ? 'bg-[rgba(26,115,232,0.15)] font-semibold' 
-                        : 'hover:bg-white/30'
-                    }`}
-                    style={{ color: '#0A2342' }}
-                  >
-                    วันที่ล่าสุด → เก่าที่สุด
-                  </button>
-                  <button
-                    onClick={() => {
-                      setSortBy('date-asc');
-                      setIsSortOpen(false);
-                    }}
-                    className={`w-full text-left px-4 py-2.5 text-sm transition-all ${
-                      sortBy === 'date-asc' 
-                        ? 'bg-[rgba(26,115,232,0.15)] font-semibold' 
-                        : 'hover:bg-white/30'
-                    }`}
-                    style={{ color: '#0A2342' }}
-                  >
-                    วันที่เก่าที่สุด → ล่าสุด
-                  </button>
-                </div>
-              )}
+            <div className="w-full md:w-auto">
+              <Select
+                options={[
+                  { value: 'date-desc', label: 'วันที่ล่าสุด → เก่าที่สุด' },
+                  { value: 'date-asc', label: 'วันที่เก่าที่สุด → ล่าสุด' },
+                ]}
+                value={sortBy}
+                onChange={(value) => setSortBy(value as SortOption)}
+                placeholder="เรียงตาม"
+              />
             </div>
           </div>
         </section>

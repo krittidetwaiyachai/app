@@ -7,8 +7,11 @@ export interface AuthRequest extends Request {
 }
 
 export const requireAuth = (req: AuthRequest, res: Response, next: NextFunction) => {
+  // Support both Authorization header and query parameter (for SSE)
   const header = req.headers.authorization;
-  const token = header?.split(' ')[1];
+  const tokenFromHeader = header?.split(' ')[1];
+  const tokenFromQuery = req.query.token as string | undefined;
+  const token = tokenFromHeader || tokenFromQuery;
 
   if (!token) {
     return res.status(401).json({ message: 'missing token' });
