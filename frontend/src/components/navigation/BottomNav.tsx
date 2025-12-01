@@ -1,5 +1,7 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
+import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 
 const items = [
   { 
@@ -42,9 +44,72 @@ const items = [
 
 export const BottomNav = () => {
   const location = useLocation();
+  const activePillRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
 
-  return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 pb-safe" style={{ willChange: 'transform', transform: 'translateZ(0)' }}>
+  // Force navbar to stay at bottom of viewport
+  useEffect(() => {
+    const forceNavbarPosition = () => {
+      if (navRef.current) {
+        const nav = navRef.current;
+        // Force fixed position at bottom
+        nav.style.setProperty('position', 'fixed', 'important');
+        nav.style.setProperty('bottom', '0', 'important');
+        nav.style.setProperty('left', '0', 'important');
+        nav.style.setProperty('right', '0', 'important');
+        nav.style.setProperty('z-index', '9999', 'important');
+        nav.style.setProperty('transform', 'translateZ(0)', 'important');
+      }
+    };
+
+    // Force position immediately and on every frame
+    forceNavbarPosition();
+    const interval = setInterval(forceNavbarPosition, 100);
+    
+    return () => clearInterval(interval);
+  }, []);
+
+  // Force y position to 0 on route change
+  useEffect(() => {
+    const forceYToZero = () => {
+      // Find all elements with layout-id="active-nav-pill"
+      const elements = document.querySelectorAll('[data-layout-id="active-nav-pill"], [style*="layout-id"]');
+      elements.forEach((el) => {
+        const htmlEl = el as HTMLElement;
+        if (htmlEl) {
+          // Force y to 0
+          htmlEl.style.transform = htmlEl.style.transform?.replace(/translateY\([^)]*\)/g, '') || '';
+          htmlEl.style.transform += ' translateY(0px)';
+          htmlEl.style.top = '0';
+          htmlEl.style.bottom = '0';
+        }
+      });
+    };
+
+    // Run after a short delay to catch animation
+    const timeout = setTimeout(forceYToZero, 0);
+    const interval = setInterval(forceYToZero, 50); // Check every 50ms during animation
+    
+    return () => {
+      clearTimeout(timeout);
+      clearInterval(interval);
+    };
+  }, [location.pathname]);
+
+  const navContent = (
+    <nav 
+      ref={navRef}
+      className="fixed bottom-0 left-0 right-0 z-[9999] pb-safe" 
+      style={{ 
+        willChange: 'transform', 
+        transform: 'translateZ(0)',
+        position: 'fixed',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        zIndex: 9999,
+      }}
+    >
       <div className="relative max-w-2xl mx-auto px-4 pb-4">
         {/* Primary Blue Background Container */}
         <div 
@@ -58,7 +123,7 @@ export const BottomNav = () => {
           }}
         >
           <div className="relative flex justify-around items-center h-16 px-3">
-            <LayoutGroup>
+            <LayoutGroup id="bottom-nav-group">
               {items.map((item) => {
                 let isActive = false;
                 
@@ -80,32 +145,46 @@ export const BottomNav = () => {
                     to={item.to}
                     className="relative flex items-center justify-center flex-1 h-full group"
                   >
-                    <div className="relative flex items-center">
+                    <div className="relative flex items-center w-full">
                       {/* Icon Container with Label - Smooth Slide Animation */}
-                      <motion.div
-                        className="relative flex items-center gap-2"
-                        style={{
-                          borderRadius: '9999px',
-                        }}
-                        layout
-                        initial={false}
-                      >
-                        {/* White Background - Slide Animation */}
+                      <div className="relative flex items-center gap-2 w-full" style={{ borderRadius: '9999px' }}>
+                        {/* White Background - Slide Animation (only horizontal) */}
                         {isActive && (
                           <motion.div
-                            layoutId="active-nav-pill"
+                            ref={isActive ? activePillRef : null}
+                            key={`active-pill-${item.to}`}
                             className="absolute inset-0 bg-white rounded-full"
                             style={{
                               left: '0',
                               right: '0',
                               top: '0',
                               bottom: '0',
+                              y: 0,
                             }}
+                            layoutId="active-nav-pill"
+                            layout="position"
                             transition={{
                               type: "spring",
                               stiffness: 500,
                               damping: 35,
-                              mass: 0.8
+                              mass: 0.8,
+                              layout: {
+                                type: "spring",
+                                stiffness: 500,
+                                damping: 35,
+                                mass: 0.8,
+                              }
+                            }}
+                            initial={false}
+                            animate={{ 
+                              y: 0,
+                            }}
+                            onUpdate={() => {
+                              // Force y to 0 on every update
+                              if (activePillRef.current) {
+                                activePillRef.current.style.transform = activePillRef.current.style.transform?.replace(/translateY\([^)]*\)/g, '') || '';
+                                activePillRef.current.style.transform += ' translateY(0px)';
+                              }
                             }}
                           />
                         )}
@@ -123,6 +202,7 @@ export const BottomNav = () => {
                             duration: 0.3,
                             ease: [0.25, 0.1, 0.25, 1],
                           }}
+                          layout={false}
                         >
                         <motion.div
                           className="w-5 h-5 flex-shrink-0"
@@ -165,7 +245,7 @@ export const BottomNav = () => {
                           )}
                         </AnimatePresence>
                         </motion.div>
-                      </motion.div>
+                      </div>
                     </div>
                   </NavLink>
                 );
@@ -176,4 +256,11 @@ export const BottomNav = () => {
       </div>
     </nav>
   );
+
+  // Use portal to render directly to body to avoid any parent transform issues
+  if (typeof window !== 'undefined') {
+    return createPortal(navContent, document.body);
+  }
+  
+  return navContent;
 };

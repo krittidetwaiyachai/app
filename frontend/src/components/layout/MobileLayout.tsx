@@ -24,12 +24,14 @@ export const MobileLayout = ({
   const isProfile = variant === 'profile';
 
   return (
-    <div className="min-h-screen flex flex-col relative overflow-x-hidden font-sans text-[var(--blue-dark)] bg-[var(--surface-base)]">
+    <div 
+      className="min-h-screen flex flex-col relative overflow-x-hidden font-sans text-[var(--blue-dark)] bg-[var(--surface-base)]"
+    >
       {/* Layered glass gradient background */}
-      <div className="absolute inset-0 -z-10" style={{ willChange: 'transform', transform: 'translateZ(0)' }}>
+      <div className="absolute inset-0 -z-10 pointer-events-none">
         <div className="absolute inset-0 bg-[var(--surface-base)]" />
-        <div className="absolute top-[-10%] left-1/2 -translate-x-1/2 w-[85vw] h-[45vh] bg-gradient-to-br from-[rgba(26,115,232,0.25)] via-transparent to-transparent blur-[100px]" style={{ willChange: 'transform', transform: 'translateZ(0)' }} />
-        <div className="absolute bottom-[-5%] right-0 w-[60vw] h-[35vh] bg-gradient-to-tr from-[rgba(54,209,249,0.15)] via-transparent to-transparent blur-[80px]" style={{ willChange: 'transform', transform: 'translateZ(0)' }} />
+        <div className="absolute top-[-10%] left-1/2 -translate-x-1/2 w-[85vw] h-[45vh] bg-gradient-to-br from-[rgba(26,115,232,0.25)] via-transparent to-transparent blur-[100px]" />
+        <div className="absolute bottom-[-5%] right-0 w-[60vw] h-[35vh] bg-gradient-to-tr from-[rgba(54,209,249,0.15)] via-transparent to-transparent blur-[80px]" />
       </div>
       
       {/* Modern Top Navigation */}
@@ -38,10 +40,7 @@ export const MobileLayout = ({
       {/* Header - Modern Glassmorphism Design (for custom headers) */}
       {customHeader && (
         <div 
-          className={`fixed top-16 left-0 w-full ${headerHeight} overflow-hidden z-30
-            transform-gpu will-change-transform
-          `}
-          style={{ transform: 'translateZ(0)' }}
+          className={`fixed top-16 left-0 w-full ${headerHeight} overflow-hidden z-30`}
         >
           {/* Glassmorphism background */}
           <div className="absolute inset-0 bg-white/70 backdrop-blur-2xl border-b border-slate-200/60 shadow-sm" />
@@ -58,7 +57,7 @@ export const MobileLayout = ({
 
       {/* Main Content */}
       <main 
-        className={`flex-1 pb-32 relative z-10 
+        className={`flex-1 pb-32 relative z-10 overflow-x-hidden
           ${isProfile 
             ? `${sheetMarginTop}` 
             : showTopNav && !customHeader
@@ -68,7 +67,11 @@ export const MobileLayout = ({
                 : `bg-transparent ${contentPaddingX} ${contentPaddingTop}`
           }
         `}
-        style={{ willChange: 'transform', transform: 'translateZ(0)' }}
+        style={{ 
+          overscrollBehavior: 'none',
+          WebkitOverflowScrolling: 'touch',
+          touchAction: 'pan-y pan-x'
+        }}
       >
         {children}
       </main>

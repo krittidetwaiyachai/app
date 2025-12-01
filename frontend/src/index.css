@@ -23,13 +23,22 @@
 
 body {
   margin: 0;
+  padding: 0;
   background: radial-gradient(circle at top, rgba(26, 115, 232, 0.12), transparent 45%) var(--surface-base);
-  overflow-x: hidden;
+  overflow-x: hidden !important;
+  overflow-y: scroll !important;
   min-height: 100vh;
+  height: auto;
   color: var(--blue-dark);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y pan-x pinch-zoom;
+  position: static !important;
+  overscroll-behavior: none !important;
+  /* Performance: Use GPU acceleration */
+  transform: translateZ(0);
+  will-change: scroll-position;
 }
 
 /* Performance optimization for scrolling */
@@ -37,15 +46,54 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-html {
-  scroll-behavior: smooth;
+/* Improve scroll performance */
+html,
+body {
   -webkit-overflow-scrolling: touch;
+  /* Removed scroll-behavior: smooth for better performance */
+}
+
+/* Optimize scrolling containers */
+[data-scroll-container] {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: none;
+  will-change: scroll-position;
+}
+
+/* Allow smooth scrolling on mobile */
+main,
+section,
+article {
+  overscroll-behavior: none;
+  touch-action: pan-y pan-x;
+}
+
+/* Better touch scrolling - only disable for images */
+img {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+html {
+  -webkit-overflow-scrolling: touch;
+  overflow-y: scroll;
+  overflow-x: hidden;
+  touch-action: pan-y pan-x pinch-zoom;
+  overscroll-behavior: none !important;
+  height: auto;
+  /* Performance: Use GPU acceleration */
+  transform: translateZ(0);
 }
 
 #root {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  position: relative;
+  overflow-x: hidden;
+  overflow-y: visible;
+  overscroll-behavior: none;
+  touch-action: pan-y pan-x;
 }
 
 /* Hide Scrollbar */
@@ -59,6 +107,22 @@ html {
   -ms-overflow-style: none; /* IE and Edge */
 }
 
+/* Force navbar animation to only move horizontally */
+[layout-id="active-nav-pill"] {
+  transform: translateY(0px) !important;
+  top: 0 !important;
+  bottom: 0 !important;
+}
+
+/* Ensure bottom navbar is always visible */
+nav[class*="fixed"][class*="bottom-0"] {
+  position: fixed !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  z-index: 9999 !important;
+}
+
 /* Glassmorphism + Bento utilities */
 @layer utilities {
   .glass {
@@ -67,9 +131,11 @@ html {
     -webkit-backdrop-filter: blur(16px) saturate(160%);
     border: 1px solid rgba(255, 255, 255, 0.3);
     box-shadow: var(--shadow-soft);
-    will-change: transform;
+    /* Performance: Use GPU acceleration and optimize for scroll */
     transform: translateZ(0);
     contain: layout style paint;
+    /* Reduce backdrop-filter performance impact during scroll */
+    will-change: auto;
   }
   
   .glass-strong {
@@ -78,9 +144,11 @@ html {
     -webkit-backdrop-filter: blur(20px) saturate(180%);
     border: 1px solid rgba(255, 255, 255, 0.35);
     box-shadow: var(--shadow-strong);
-    will-change: transform;
+    /* Performance: Use GPU acceleration and optimize for scroll */
     transform: translateZ(0);
     contain: layout style paint;
+    /* Reduce backdrop-filter performance impact during scroll */
+    will-change: auto;
   }
   
   .glass-dark {
@@ -288,11 +356,25 @@ html {
   }
 }
 
-/* Smooth transitions */
+/* Smooth transitions - exclude scroll-related properties for better performance */
 * {
   transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   transition-duration: 200ms;
+}
+
+/* Disable transitions during scroll for better performance */
+body.scrolling * {
+  transition: none !important;
+}
+
+/* Exclude scroll containers from transitions to improve performance */
+html,
+body,
+#root,
+main,
+section {
+  transition: none;
 }
 
 /* Fast fade-in animation for modals */

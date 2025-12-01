@@ -8,6 +8,7 @@ import {
   validateStatusUpdate,
   validateInternalNote,
   validateAssign,
+  validatePriorityUpdate,
   validatePagination
 } from '../middleware/validation';
 import { complaintCreationLimiter } from '../middleware/rateLimiter';
@@ -31,6 +32,7 @@ router.get('/:id', validateComplaintId, (req, res) => complaintController.getByI
 router.post('/', complaintCreationLimiter, validateCreateComplaint, (req, res) => complaintController.create(req, res));
 router.put('/:id', validateUpdateComplaint, (req, res) => complaintController.update(req, res));
 router.patch('/:id/status', validateStatusUpdate, (req, res) => complaintController.updateStatus(req, res));
+router.patch('/:id/priority', validatePriorityUpdate, (req, res) => complaintController.updatePriority(req, res));
 router.put('/:id/assign', validateAssign, (req, res) => complaintController.assign(req, res));
 router.post('/:id/activity', (req, res) => complaintController.createActivity(req, res));
 router.patch('/:id/activity/:activityId', validateActivity, (req, res) => complaintController.updateActivity(req, res));

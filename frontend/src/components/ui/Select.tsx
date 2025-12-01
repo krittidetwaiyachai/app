@@ -57,12 +57,24 @@ export const Select = ({ options, value, onChange, placeholder = 'Select...', cl
     // Update position immediately
     updatePosition();
 
+    // Use passive listener and throttle for better performance
+    let ticking = false;
+    const throttledUpdate = () => {
+      if (!ticking) {
+        requestAnimationFrame(() => {
+          updatePosition();
+          ticking = false;
+        });
+        ticking = true;
+      }
+    };
+
     // Update position on scroll or resize
-    window.addEventListener('scroll', updatePosition, true);
-    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', throttledUpdate, { passive: true, capture: true });
+    window.addEventListener('resize', updatePosition, { passive: true });
 
     return () => {
-      window.removeEventListener('scroll', updatePosition, true);
+      window.removeEventListener('scroll', throttledUpdate, true);
       window.removeEventListener('resize', updatePosition);
     };
   }, [isOpen]);

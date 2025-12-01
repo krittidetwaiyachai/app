@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { useQuery } from '@tanstack/react-query';
 import type { ComplaintPayload, Priority } from '../../types/complaint';
 import { Select } from '../ui/Select';
+import { ComboboxSelect } from '../ui/ComboboxSelect';
 import { MapPicker } from '../ui/MapPicker';
 import { translatePriority } from '../../utils/format';
-import { uploadImage } from '../../api/complaintApi';
+import { uploadImage, getProjects } from '../../api/complaintApi';
 
 type Props = {
   categories: { id: string; name: string; departmentId?: string; departmentName?: string }[];
@@ -73,14 +75,33 @@ export const ComplaintForm = ({
   const formValues = watch();
   const selectedCategory = categories.find(c => c.id === formValues.categoryId);
 
+  // Fetch projects for dropdown
+  const { data: projects = [] } = useQuery({
+    queryKey: ['projects'],
+    queryFn: getProjects,
+  });
+
+  const projectOptions = projects.map(p => ({ value: p.id, label: p.name }));
+
+  // Check if projectId is valid (exists in options)
+  const isValidProject = (projectId: string): boolean => {
+    if (!projectId || projectId.trim() === '') return false;
+    return projectOptions.some(opt => opt.value === projectId);
+  };
+
   // Validation สำหรับแต่ละ step
   const validateStep = async (stepNumber: number): Promise<boolean> => {
     if (stepNumber === 0) {
       const isValid = await trigger(['title', 'categoryId']);
       return isValid;
     } else if (stepNumber === 1) {
+      // Validate that projectId is selected from dropdown
+      if (!isValidProject(formValues.projectId || '')) {
+        await trigger(['projectId']);
+        return false;
+      }
       const isValid = await trigger(['projectId']);
-      return isValid;
+      return isValid && isValidProject(formValues.projectId || '');
     }
     return true;
   };
@@ -90,12 +111,16 @@ export const ComplaintForm = ({
     if (stepNumber === 0) {
       return !!(formValues.title && formValues.title.trim().length >= 3 && formValues.categoryId);
     } else if (stepNumber === 1) {
-      return !!(formValues.projectId && formValues.projectId.trim() !== '');
+      // Must select from dropdown, not type custom value
+      return isValidProject(formValues.projectId || '');
     }
     return true;
   };
 
-  const handleNext = async () => {
+  const handleNext = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    
     if (!isAuthenticated) {
       onRequireAuth?.();
       return;
@@ -103,11 +128,21 @@ export const ComplaintForm = ({
 
     const isValid = await validateStep(step);
     if (isValid) {
-      setStep((s) => s + 1);
+      if (step === 0) {
+        setStep(1);
+      } else if (step === 1) {
+        setStep(2);
+      }
+      // Don't go beyond step 2
     }
   };
 
   const onSubmitForm = async (data: ComplaintFormData) => {
+    // Prevent submission if not on step 2 (confirmation)
+    if (step !== 2) {
+      return;
+    }
+
     if (!isAuthenticated) {
       onRequireAuth?.();
       return;
@@ -207,7 +242,7 @@ export const ComplaintForm = ({
         <div className="absolute left-0 top-1/2 -translate-y-1/2 w-full h-2 bg-slate-200/60 rounded-full -z-10" />
         <div
           className="absolute left-0 top-1/2 -translate-y-1/2 h-2 bg-gradient-primary rounded-full -z-10 transition-all duration-500 ease-out shadow-sm"
-          style={{ width: `${(step / 2) * 100}%` }}
+          style={{ width: `${((step + 1) / 3) * 100}%` }}
         />
 
         {['ข้อมูล', 'เพิ่มเติม', 'ยืนยัน'].map((label, index) => (
@@ -228,7 +263,7 @@ export const ComplaintForm = ({
         ))}
       </div>
 
-      <form onSubmit={handleSubmit(onSubmitForm)}>
+      <form onSubmit={handleSubmit(onSubmitForm)} noValidate>
         <div className="glass rounded-3xl shadow-large border border-white/40 p-6 animate-slide-up relative" style={{ overflow: 'visible' }}>
           {step === 0 && (
             <div className="space-y-4 animate-fade-in">
@@ -393,15 +428,16 @@ export const ComplaintForm = ({
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">
                   โครงการ <span className="text-red-500">*</span>
                 </label>
-                <input
-                  {...register('projectId')}
-                  className={`w-full px-4 py-3 rounded-xl border transition-all outline-none ${
-                    errors.projectId
-                      ? 'border-red-300 bg-red-50/50 focus:ring-2 focus:ring-red-500/20 focus:border-red-500'
-                      : 'border-slate-200 bg-slate-50/50 focus:bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500'
-                  }`}
-                  placeholder="ใส่รหัส/ชื่อโครงการ"
-                />
+                <div className="relative" style={{ zIndex: 999 }}>
+                  <ComboboxSelect
+                    options={projectOptions}
+                    value={formValues.projectId}
+                    onChange={(value) => {
+                      setValue('projectId', value, { shouldValidate: true });
+                    }}
+                    placeholder="ค้นหาหรือกรอกชื่อโครงการ..."
+                  />
+                </div>
                 {errors.projectId && (
                   <p className="mt-1 text-xs text-red-600">{errors.projectId.message}</p>
                 )}
@@ -467,7 +503,7 @@ export const ComplaintForm = ({
               ย้อนกลับ
             </button>
 
-            {step < 2 ? (
+            {step === 0 || step === 1 ? (
               <button
                 type="button"
                 onClick={handleNext}

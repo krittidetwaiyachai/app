@@ -29,6 +29,11 @@ export const updateComplaintStatus = async (id: string, status: string) => {
   return res.data;
 };
 
+export const updateComplaintPriority = async (id: string, priority: string, reason: string) => {
+  const res = await apiClient.patch(`/complaints/${id}/priority`, { priority, reason });
+  return res.data;
+};
+
 export const addInternalNote = async (id: string, note: string) => {
   const res = await apiClient.post(`/complaints/${id}/internal-note`, { note });
   return res.data;
@@ -72,6 +77,11 @@ export const updateComplaint = async (id: string, payload: Partial<Complaint>) =
 export const getCategories = async () => {
   const res = await apiClient.get('/categories');
   return res.data as { id: string; name: string; departmentId?: string; departmentName?: string }[];
+};
+
+export const getProjects = async () => {
+  const res = await apiClient.get('/projects');
+  return res.data as { id: string; name: string }[];
 };
 
 export const getDashboardSummary = async () => {

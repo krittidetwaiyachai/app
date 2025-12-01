@@ -1,14 +1,17 @@
+import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { createComplaint, getCategories } from '../api/complaintApi';
 import { ComplaintForm } from '../components/forms/ComplaintForm';
 import { MobileLayout } from '../components/layout/MobileLayout';
+import { SuccessModal } from '../components/ui/SuccessModal';
 import { useAuth } from '../hooks/useAuth';
 import { queryClient } from '../store/queryClient';
 
 export const ComplaintCreatePage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
 
   const { data: categories = [], isLoading } = useQuery({
     queryKey: ['categories'],
@@ -20,9 +23,15 @@ export const ComplaintCreatePage = () => {
     onSuccess: () => {
       // Invalidate complaints cache เพื่อให้ refresh ข้อมูลใหม่
       queryClient.invalidateQueries({ queryKey: ['complaints'] });
-      navigate('/services');
+      // แสดง success modal
+      setShowSuccessModal(true);
     },
   });
+
+  const handleSuccessModalClose = () => {
+    setShowSuccessModal(false);
+    navigate('/services');
+  };
 
   return (
     <MobileLayout 
@@ -59,6 +68,16 @@ export const ComplaintCreatePage = () => {
           {mutation.isError && <div className="text-sm text-red-600 mt-3 p-3 bg-red-50 border-l-4 border-red-500 rounded">ส่งเรื่องไม่สำเร็จ ลองอีกครั้ง</div>}
         </div>
       </div>
+
+      {/* Success Modal */}
+      <SuccessModal
+        isOpen={showSuccessModal}
+        onClose={handleSuccessModalClose}
+        title="ส่งเรื่องสำเร็จ"
+        message="เรื่องร้องเรียนของคุณถูกส่งเรียบร้อยแล้ว ทีมงานจะดำเนินการติดต่อกลับในเร็วๆ นี้"
+        buttonText="ตกลง"
+        onButtonClick={handleSuccessModalClose}
+      />
     </MobileLayout>
   );
 };

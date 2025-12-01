@@ -5,7 +5,8 @@ import { prisma } from '../lib/prisma';
 import { 
   notifyComplaintCreated, 
   notifyComplaintStatusChanged,
-  notifyComplaintAssigned 
+  notifyComplaintAssigned,
+  createNotification
 } from '../lib/notifications';
 import { calculateDueDate, isOverdue, SLA_CONFIG } from '../lib/sla';
 import logger from '../lib/logger';
@@ -255,6 +256,89 @@ export class ComplaintService {
       complaintId,
       performedById: userId,
     });
+  }
+
+  /**
+   * เปลี่ยน priority และ recalculate SLA
+   */
+  async updatePriority(
+    id: string,
+    newPriority: Priority,
+    userId: string,
+    reason: string
+  ) {
+    // Get current complaint
+    const complaint = await this.complaintRepo.findById(id);
+    if (!complaint) {
+      throw new Error('ไม่พบเรื่องร้องเรียน');
+    }
+
+    const oldPriority = complaint.priority;
+
+    // ถ้า priority ไม่เปลี่ยน ไม่ต้องทำอะไร
+    if (oldPriority === newPriority) {
+      return complaint;
+    }
+
+    // Recalculate SLA based on new priority
+    const slaHours = SLA_CONFIG[newPriority];
+    const dueDate = calculateDueDate(complaint.createdAt, newPriority);
+
+    // Update priority and SLA
+    const updated = await this.complaintRepo.update(id, {
+      priority: newPriority,
+      slaHours,
+      dueDate,
+      isOverdue: false, // Reset overdue status when priority changes
+    });
+
+    // Create activity log
+    const priorityLabels: Record<Priority, string> = {
+      LOW: 'ต่ำ',
+      MEDIUM: 'ปานกลาง',
+      HIGH: 'สูง',
+      URGENT: 'เร่งด่วน',
+    };
+
+    const comment = `เปลี่ยนความเร่งด่วนจาก ${priorityLabels[oldPriority]} เป็น ${priorityLabels[newPriority]}: ${reason}`;
+
+    await this.activityRepo.create({
+      action: 'priority_changed',
+      comment,
+      complaintId: id,
+      performedById: userId,
+    });
+
+    // Send notification to creator if priority downgraded significantly
+    if ((oldPriority === 'URGENT' && newPriority !== 'URGENT') || 
+        (oldPriority === 'HIGH' && ['LOW', 'MEDIUM'].includes(newPriority))) {
+      // Notify resident about priority adjustment
+      const complaint = await this.complaintRepo.findById(id);
+      if (complaint && complaint.createdById !== userId) {
+        try {
+          const priorityLabels: Record<Priority, string> = {
+            LOW: 'ต่ำ',
+            MEDIUM: 'ปานกลาง',
+            HIGH: 'สูง',
+            URGENT: 'เร่งด่วน',
+          };
+          await createNotification({
+            userId: complaint.createdById,
+            complaintId: id,
+            type: 'COMPLAINT_UPDATED',
+            title: 'ปรับความเร่งด่วน',
+            message: `เรื่องร้องเรียน "${complaint.title}" ถูกปรับความเร่งด่วนจาก ${priorityLabels[oldPriority]} เป็น ${priorityLabels[newPriority]}`,
+          });
+        } catch (err) {
+          logger.error('Failed to create notification for priority change', { 
+            error: err, 
+            complaintId: id 
+          });
+        }
+      }
+    }
+
+    return updated;
   }
 }
 

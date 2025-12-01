@@ -236,5 +236,34 @@ export class ComplaintController {
       res.status(500).json({ message: 'Internal Server Error' });
     }
   }
+
+  /**
+   * PATCH /api/complaints/:id/priority - เปลี่ยน priority
+   */
+  async updatePriority(req: AuthRequest, res: Response) {
+    try {
+      if (!req.user || !['OFFICER', 'ADMIN'].includes(req.user.role)) {
+        res.status(403).json({ message: 'Forbidden' });
+        return;
+      }
+
+      const { priority, reason } = req.body;
+      const complaint = await this.complaintService.updatePriority(
+        req.params.id,
+        priority,
+        req.user.id,
+        reason
+      );
+      res.json(complaint);
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Internal Server Error';
+      if (errorMessage === 'ไม่พบเรื่องร้องเรียน') {
+        res.status(404).json({ message: errorMessage });
+        return;
+      }
+      logger.error('Error updating complaint priority', { error, complaintId: req.params.id });
+      res.status(500).json({ message: 'Internal Server Error' });
+    }
+  }
 }
 

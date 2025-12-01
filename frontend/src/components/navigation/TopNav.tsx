@@ -212,7 +212,18 @@ export const TopNav = () => {
                               layoutId="active-nav"
                               className="absolute inset-0 bg-gradient-to-r from-[#1A73E8]/10 to-[#36D1F9]/15 rounded-xl"
                               initial={false}
-                              transition={{ type: "spring", stiffness: 400, damping: 30 }}
+                              layout="position"
+                              transition={{ 
+                                type: "spring", 
+                                stiffness: 400, 
+                                damping: 30,
+                                // Only animate x-axis (left-right), not y-axis
+                                layout: {
+                                  type: "spring",
+                                  stiffness: 400,
+                                  damping: 30,
+                                }
+                              }}
                             />
                           )}
                           <span className={`relative flex items-center gap-2 ${

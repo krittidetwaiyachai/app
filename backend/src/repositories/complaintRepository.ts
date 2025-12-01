@@ -176,6 +176,8 @@ export class ComplaintRepository {
     assigneeId?: string | null;
     resolvedAt?: Date | null;
     isOverdue?: boolean;
+    slaHours?: number | null;
+    dueDate?: Date | null;
   }) {
     return prisma.complaint.update({
       where: { id },
@@ -203,6 +205,17 @@ export class ComplaintRepository {
       select: { assigneeId: true },
     });
     return complaint?.assigneeId || null;
+  }
+
+  /**
+   * ดึง priority เดิม
+   */
+  async getPriority(id: string): Promise<Priority | null> {
+    const complaint = await prisma.complaint.findUnique({
+      where: { id },
+      select: { priority: true },
+    });
+    return complaint?.priority || null;
   }
 }
 

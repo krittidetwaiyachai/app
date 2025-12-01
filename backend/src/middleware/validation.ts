@@ -132,6 +132,20 @@ export const validateAssign = [
   handleValidationErrors,
 ];
 
+export const validatePriorityUpdate = [
+  param('id')
+    .notEmpty().withMessage('ID จำเป็นต้องกรอก')
+    .isString().withMessage('ID ไม่ถูกต้อง'),
+  body('priority')
+    .notEmpty().withMessage('ความเร่งด่วนจำเป็นต้องกรอก')
+    .isIn(['LOW', 'MEDIUM', 'HIGH', 'URGENT']).withMessage('ความเร่งด่วนไม่ถูกต้อง'),
+  body('reason')
+    .trim()
+    .notEmpty().withMessage('เหตุผลจำเป็นต้องกรอก')
+    .isLength({ min: 5, max: 500 }).withMessage('เหตุผลต้องมีความยาว 5-500 ตัวอักษร'),
+  handleValidationErrors,
+];
+
 // Auth validation
 export const validateLogin = [
   body('phoneNumber')

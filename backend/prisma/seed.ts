@@ -113,7 +113,7 @@ async function main() {
   }
 
   // Resident (เบอร์เดิม)
-  await prisma.user.upsert({
+  const resident = await prisma.user.upsert({
     where: { phoneNumber: '0833333333' },
     update: {
       name: 'Resident',
@@ -126,6 +126,39 @@ async function main() {
       role: Role.RESIDENT,
     },
   });
+
+  // เพิ่ม Residents พร้อม projectId สำหรับโครงการตัวอย่าง
+  const sampleProjects = [
+    'โครงการเดอะพาวิลเลียน',
+    'โครงการเดอะคริสตัล',
+    'โครงการเดอะเลอามัน',
+    'โครงการเดอะลักซ์',
+    'โครงการเดอะพรอมเมนาด์',
+    'โครงการเดอะวอล์ค',
+    'โครงการเดอะปาร์ค',
+    'โครงการเดอะโซน',
+  ];
+
+  for (let i = 0; i < sampleProjects.length; i++) {
+    const projectName = sampleProjects[i];
+    const phoneNumber = `0900000${String(i + 10).padStart(2, '0')}`;
+    await prisma.user.upsert({
+      where: { phoneNumber },
+      update: {
+        projectId: projectName,
+      },
+      create: {
+        email: `resident.project${i + 1}@example.com`,
+        phoneNumber,
+        name: `Resident ${projectName}`,
+        passwordHash,
+        role: Role.RESIDENT,
+        projectId: projectName,
+      },
+    });
+  }
+
+  console.log(`Added ${sampleProjects.length} sample projects to database`);
 
   // Categories
   const categories = [

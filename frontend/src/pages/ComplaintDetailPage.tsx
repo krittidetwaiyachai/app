@@ -1,6 +1,6 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { addActivity, getComplaint, updateComplaintStatus, addInternalNote, assignComplaint, updateActivity, deleteActivity } from '../api/complaintApi';
+import { addActivity, getComplaint, updateComplaintStatus, updateComplaintPriority, addInternalNote, assignComplaint, updateActivity, deleteActivity } from '../api/complaintApi';
 import { MobileLayout } from '../components/layout/MobileLayout';
 import { StatusBadge } from '../components/badges/StatusBadge';
 import { formatDate, translatePriority } from '../utils/format';
@@ -27,6 +27,9 @@ export const ComplaintDetailPage = () => {
   const [deleteConfirm, setDeleteConfirm] = useState<{ activityId: string } | null>(null);
   const [isGalleryOpen, setIsGalleryOpen] = useState(false);
   const [galleryIndex, setGalleryIndex] = useState(0);
+  const [showPriorityModal, setShowPriorityModal] = useState(false);
+  const [newPriority, setNewPriority] = useState<string>('');
+  const [priorityReason, setPriorityReason] = useState('');
   const dropdownRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -56,6 +59,61 @@ export const ComplaintDetailPage = () => {
       }
     }
   }, [id]);
+
+  // Prevent body scroll lock when modal is open and improve scroll behavior
+  useEffect(() => {
+    if (showPriorityModal || deleteConfirm) {
+      // Save current scroll position
+      const scrollY = window.scrollY;
+      const html = document.documentElement;
+      const body = document.body;
+      
+      // Lock body scroll but allow modal to scroll (only when modal is actually open)
+      body.style.position = 'fixed';
+      body.style.top = `-${scrollY}px`;
+      body.style.width = '100%';
+      body.style.overflow = 'hidden';
+      html.style.overflow = 'hidden';
+      
+      return () => {
+        // Force restore immediately
+        body.style.position = '';
+        body.style.removeProperty('position');
+        body.style.top = '';
+        body.style.removeProperty('top');
+        body.style.width = '';
+        body.style.removeProperty('width');
+        body.style.overflow = '';
+        body.style.removeProperty('overflow');
+        html.style.overflow = '';
+        html.style.removeProperty('overflow');
+        
+        // Restore scroll position with multiple attempts
+        const restoreScroll = () => {
+          window.scrollTo(0, scrollY);
+        };
+        requestAnimationFrame(restoreScroll);
+        setTimeout(restoreScroll, 0);
+        setTimeout(restoreScroll, 10);
+        setTimeout(restoreScroll, 50);
+        setTimeout(restoreScroll, 100);
+      };
+    } else {
+      // Force enable scroll when modals are closed
+      const body = document.body;
+      const html = document.documentElement;
+      body.style.position = '';
+      body.style.removeProperty('position');
+      body.style.top = '';
+      body.style.removeProperty('top');
+      body.style.width = '';
+      body.style.removeProperty('width');
+      body.style.overflow = '';
+      body.style.removeProperty('overflow');
+      html.style.overflow = '';
+      html.style.removeProperty('overflow');
+    }
+  }, [showPriorityModal, deleteConfirm]);
 
   const mutation = useMutation({
     mutationFn: () => addActivity(id || '', { action: 'comment', comment: note }),
@@ -92,6 +150,19 @@ export const ComplaintDetailPage = () => {
   const assignMutation = useMutation({
     mutationFn: () => assignComplaint(id || '', user?.id || ''),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['complaint', id] });
+      queryClient.invalidateQueries({ queryKey: ['complaints'] });
+      queryClient.refetchQueries({ queryKey: ['complaint', id] });
+      queryClient.refetchQueries({ queryKey: ['complaints'] });
+    },
+  });
+
+  const priorityMutation = useMutation({
+    mutationFn: (priority: string) => updateComplaintPriority(id || '', priority, priorityReason),
+    onSuccess: () => {
+      setShowPriorityModal(false);
+      setPriorityReason('');
+      setNewPriority('');
       queryClient.invalidateQueries({ queryKey: ['complaint', id] });
       queryClient.invalidateQueries({ queryKey: ['complaints'] });
       queryClient.refetchQueries({ queryKey: ['complaint', id] });
@@ -152,12 +223,23 @@ export const ComplaintDetailPage = () => {
 
     if (isDropdownOpen) {
       calculatePosition();
-      window.addEventListener('scroll', calculatePosition, true);
-      window.addEventListener('resize', calculatePosition);
+      // Use passive listener and throttle for better performance
+      let ticking = false;
+      const throttledCalculate = () => {
+        if (!ticking) {
+          requestAnimationFrame(() => {
+            calculatePosition();
+            ticking = false;
+          });
+          ticking = true;
+        }
+      };
+      window.addEventListener('scroll', throttledCalculate, { passive: true, capture: true });
+      window.addEventListener('resize', calculatePosition, { passive: true });
       document.addEventListener('mousedown', handleClickOutside);
       return () => {
         document.removeEventListener('mousedown', handleClickOutside);
-        window.removeEventListener('scroll', calculatePosition, true);
+        window.removeEventListener('scroll', throttledCalculate, true);
         window.removeEventListener('resize', calculatePosition);
       };
     }
@@ -200,8 +282,34 @@ export const ComplaintDetailPage = () => {
     setIsDropdownOpen(false);
   };
 
-  const isOfficer = ['OFFICER', 'ADMIN'].includes(user?.role || '');
+  const isOfficer = Boolean(user?.role && (user.role === 'OFFICER' || user.role === 'ADMIN'));
   const isAssignedToMe = data?.assigneeId === user?.id;
+
+  // Ensure body scroll is always enabled
+  useEffect(() => {
+    // Force enable scrolling on mount
+    const body = document.body;
+    const html = document.documentElement;
+    
+    // Remove any fixed positioning that might block scrolling
+    if (body.style.position === 'fixed') {
+      body.style.position = '';
+      body.style.top = '';
+      body.style.width = '';
+    }
+    
+    // Ensure overflow is not hidden
+    if (body.style.overflow === 'hidden') {
+      body.style.overflow = '';
+    }
+    if (html.style.overflow === 'hidden') {
+      html.style.overflow = '';
+    }
+    
+    return () => {
+      // Cleanup on unmount
+    };
+  }, []);
 
   return (
     <MobileLayout 
@@ -432,7 +540,24 @@ export const ComplaintDetailPage = () => {
             </div>
             <div>
               <div className="text-xs text-slate-500 mb-1">เร่งด่วน</div>
-              <div className="font-semibold text-slate-900">{translatePriority(data.priority)}</div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="font-semibold text-slate-900">{translatePriority(data.priority)}</div>
+                {(isOfficer || isAssignedToMe) && (
+                  <button
+                    onClick={() => {
+                      setNewPriority(data.priority);
+                      setShowPriorityModal(true);
+                    }}
+                    className="text-xs px-3 py-1.5 bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white rounded-lg transition-all shadow-sm hover:shadow-md flex items-center gap-1.5 font-medium whitespace-nowrap"
+                    title="ปรับความเร่งด่วน"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
+                    </svg>
+                    <span>แก้ไข</span>
+                  </button>
+                )}
+              </div>
             </div>
             <div className="col-span-2">
               <div className="text-xs text-slate-500 mb-1">ฝ่าย</div>
@@ -604,8 +729,27 @@ export const ComplaintDetailPage = () => {
 
       {/* Confirmation Dialog */}
       {deleteConfirm && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4 animate-fade-in">
+        <div 
+          className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto"
+          style={{ 
+            touchAction: 'pan-y',
+            overscrollBehavior: 'contain',
+            WebkitOverflowScrolling: 'touch'
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setDeleteConfirm(null);
+            }
+          }}
+        >
+          <div 
+            className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4 animate-fade-in my-auto"
+            style={{ 
+              touchAction: 'pan-y',
+              overscrollBehavior: 'contain'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center flex-shrink-0">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6 text-red-600">
@@ -648,6 +792,122 @@ export const ComplaintDetailPage = () => {
           onClose={() => setIsGalleryOpen(false)}
           initialIndex={galleryIndex}
         />
+      )}
+
+      {/* Priority Change Modal */}
+      {showPriorityModal && (
+        <div 
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 overflow-y-auto"
+          style={{ 
+            touchAction: 'pan-y',
+            overscrollBehavior: 'contain',
+            WebkitOverflowScrolling: 'touch'
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setShowPriorityModal(false);
+              setPriorityReason('');
+              setNewPriority('');
+            }
+          }}
+        >
+          <div 
+            className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4 animate-fade-in my-auto"
+            style={{ 
+              touchAction: 'pan-y',
+              overscrollBehavior: 'contain'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6 text-blue-600">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 13l4-8 4 8M3 13h18M7 13l4 8 4-8" />
+                </svg>
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">ปรับความเร่งด่วน</h3>
+                <p className="text-sm text-slate-600 mt-1">เลือกความเร่งด่วนใหม่และระบุเหตุผล</p>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-2">ความเร่งด่วนใหม่</label>
+                <div className="grid grid-cols-2 gap-2">
+                  {(['LOW', 'MEDIUM', 'HIGH', 'URGENT'] as const).map((priority) => {
+                    const labels: Record<typeof priority, string> = {
+                      LOW: 'ต่ำ',
+                      MEDIUM: 'ปานกลาง',
+                      HIGH: 'สูง',
+                      URGENT: 'เร่งด่วน',
+                    };
+                    const colors: Record<typeof priority, string> = {
+                      LOW: 'bg-green-50 text-green-700 border-green-300',
+                      MEDIUM: 'bg-blue-50 text-blue-700 border-blue-300',
+                      HIGH: 'bg-orange-50 text-orange-700 border-orange-300',
+                      URGENT: 'bg-red-50 text-red-700 border-red-300',
+                    };
+                    const isSelected = newPriority === priority;
+                    return (
+                      <button
+                        key={priority}
+                        type="button"
+                        onClick={() => setNewPriority(priority)}
+                        className={`px-4 py-2.5 rounded-xl text-sm font-bold transition-all border-2 ${
+                          isSelected
+                            ? `${colors[priority]} ring-2 ring-offset-2`
+                            : 'bg-white text-slate-600 hover:bg-slate-50 border-slate-200'
+                        }`}
+                      >
+                        {labels[priority]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
+                  เหตุผลในการปรับ <span className="text-red-500">*</span>
+                </label>
+                <textarea
+                  value={priorityReason}
+                  onChange={(e) => setPriorityReason(e.target.value)}
+                  placeholder="กรุณาระบุเหตุผลในการปรับความเร่งด่วน (อย่างน้อย 5 ตัวอักษร)"
+                  rows={4}
+                  className="w-full px-4 py-3 border-2 border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                />
+                <p className="text-xs text-slate-500 mt-1">ต้องมีความยาว 5-500 ตัวอักษร</p>
+              </div>
+            </div>
+
+            <div className="flex gap-3 pt-2">
+              <button
+                onClick={() => {
+                  if (newPriority && priorityReason.trim().length >= 5 && priorityReason.trim().length <= 500) {
+                    priorityMutation.mutate(newPriority);
+                  }
+                }}
+                disabled={priorityMutation.isPending || !newPriority || priorityReason.trim().length < 5 || priorityReason.trim().length > 500}
+                className="flex-1 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-cyan-600 text-white rounded-xl font-semibold hover:from-blue-700 hover:to-cyan-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {priorityMutation.isPending ? 'กำลังบันทึก...' : 'บันทึก'}
+              </button>
+              <button
+                onClick={() => {
+                  setShowPriorityModal(false);
+                  setPriorityReason('');
+                  setNewPriority('');
+                }}
+                disabled={priorityMutation.isPending}
+                className="flex-1 px-4 py-2.5 bg-slate-200 text-slate-700 rounded-xl font-semibold hover:bg-slate-300 transition-colors disabled:opacity-50"
+              >
+                ยกเลิก
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </MobileLayout>
   );
