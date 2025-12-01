@@ -21,7 +21,13 @@ export const MainLayout = () => {
         />
       </div>
       
-      <div className="w-full max-w-7xl mx-auto relative z-0">
+      <div 
+        className="w-full max-w-7xl mx-auto relative z-0"
+        style={{ 
+          paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))',
+          minHeight: '100vh'
+        }}
+      >
         <Outlet />
       </div>
       <BottomNav />

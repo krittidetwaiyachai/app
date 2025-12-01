@@ -1,5 +1,6 @@
 import type { PropsWithChildren, ReactNode } from 'react';
 import { TopNav } from '../navigation/TopNav';
+import { BottomNav } from '../navigation/BottomNav';
 
 type MobileLayoutProps = PropsWithChildren<{
   customHeader?: ReactNode;
@@ -57,7 +58,7 @@ export const MobileLayout = ({
 
       {/* Main Content */}
       <main 
-        className={`flex-1 pb-32 relative z-10 overflow-x-hidden
+        className={`flex-1 relative z-10 overflow-x-hidden
           ${isProfile 
             ? `${sheetMarginTop}` 
             : showTopNav && !customHeader
@@ -68,14 +69,17 @@ export const MobileLayout = ({
           }
         `}
         style={{ 
-          overscrollBehavior: 'none',
+          overscrollBehavior: 'auto',
           WebkitOverflowScrolling: 'touch',
-          touchAction: 'pan-y pan-x'
+          touchAction: 'pan-y',
+          paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))'
         }}
       >
         {children}
       </main>
       
+      {/* Bottom Navigation */}
+      <BottomNav />
     </div>
   );
 };
