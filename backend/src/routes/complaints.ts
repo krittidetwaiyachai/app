@@ -1,5 +1,5 @@
-import { Router } from 'express';
-import { requireAuth } from '../middleware/auth';
+import { Router, Response } from 'express';
+import { requireAuth, AuthRequest } from '../middleware/auth';
 import { 
   validateCreateComplaint, 
   validateUpdateComplaint,
@@ -16,6 +16,7 @@ import { ComplaintRepository } from '../repositories/complaintRepository';
 import { ActivityRepository } from '../repositories/activityRepository';
 import { ComplaintService } from '../services/complaintService';
 import { ComplaintController } from '../controllers/complaintController';
+import { registerSSEConnection } from '../lib/sse';
 
 const router = Router();
 router.use(requireAuth);
@@ -28,6 +29,20 @@ const complaintController = new ComplaintController(complaintService);
 
 // Routes
 router.get('/', validatePagination, (req, res) => complaintController.list(req, res));
+// SSE endpoint for real-time complaint updates (must be before /:id route)
+router.get('/:id/stream', (req: AuthRequest, res: Response) => {
+  const userId = req.user!.id;
+  const complaintId = req.params.id;
+  
+  // เก็บ connection โดยใช้ key เป็น userId-complaintId
+  const connectionKey = `${userId}-${complaintId}`;
+  registerSSEConnection(connectionKey, res);
+  
+  // Handle client disconnect
+  req.on('close', () => {
+    res.end();
+  });
+});
 router.get('/:id', validateComplaintId, (req, res) => complaintController.getById(req, res));
 router.post('/', complaintCreationLimiter, validateCreateComplaint, (req, res) => complaintController.create(req, res));
 router.put('/:id', validateUpdateComplaint, (req, res) => complaintController.update(req, res));

@@ -2,6 +2,13 @@ import { Response } from 'express';
 import { AuthRequest } from '../middleware/auth';
 import { ComplaintService } from '../services/complaintService';
 import logger from '../lib/logger';
+import { sendToComplaintWatchers } from '../lib/sse';
+import { prisma } from '../lib/prisma';
+import { 
+  notifyComplaintStatusChanged, 
+  notifyComplaintAssigned,
+  notifyActivityCreated 
+} from '../lib/notifications';
 
 export class ComplaintController {
   constructor(private complaintService: ComplaintService) {}
@@ -96,11 +103,31 @@ export class ComplaintController {
       }
 
       const { status } = req.body;
+      const complaintId = req.params.id;
+      
+      // ดึง status เก่าก่อนอัพเดท
+      const oldComplaint = await this.complaintService.getComplaintById(complaintId);
+      const oldStatus = oldComplaint?.status || '';
+      
       const complaint = await this.complaintService.updateStatus(
-        req.params.id,
+        complaintId,
         status,
         req.user.id
       );
+      
+      // ส่ง notification ให้ทุก role ที่เกี่ยวข้อง
+      if (oldStatus !== status) {
+        await notifyComplaintStatusChanged(complaintId, oldStatus, status, req.user.id);
+      }
+      
+      // ส่ง SSE event ไปยังผู้ใช้ที่กำลังดู complaint นี้
+      sendToComplaintWatchers(complaintId, {
+        type: 'activity_updated',
+        complaintId,
+        action: 'status_updated',
+        complaint,
+      });
+      
       res.json(complaint);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Internal Server Error';
@@ -131,11 +158,24 @@ export class ComplaintController {
         return;
       }
 
+      const complaintId = req.params.id;
       const complaint = await this.complaintService.assignComplaint(
-        req.params.id,
+        complaintId,
         assigneeId,
         req.user.id
       );
+      
+      // ส่ง notification ให้ทุก role ที่เกี่ยวข้อง
+      await notifyComplaintAssigned(complaintId, assigneeId, req.user.id);
+      
+      // ส่ง SSE event ไปยังผู้ใช้ที่กำลังดู complaint นี้
+      sendToComplaintWatchers(complaintId, {
+        type: 'activity_updated',
+        complaintId,
+        action: 'assigned',
+        complaint,
+      });
+      
       res.json(complaint);
     } catch (error) {
       logger.error('Error assigning complaint', { error, complaintId: req.params.id });
@@ -154,12 +194,25 @@ export class ComplaintController {
       }
 
       const { action, comment } = req.body;
+      const complaintId = req.params.id;
       const activity = await this.complaintService.createActivity(
-        req.params.id,
+        complaintId,
         action,
         comment,
         req.user.id
       );
+      
+      // ส่ง notification ให้ทุก role ที่เกี่ยวข้อง
+      await notifyActivityCreated(complaintId, activity.id, req.user.id);
+      
+      // ส่ง SSE event ไปยังผู้ใช้ที่กำลังดู complaint นี้
+      sendToComplaintWatchers(complaintId, {
+        type: 'activity_updated',
+        complaintId,
+        action: 'created',
+        activity,
+      });
+      
       res.status(201).json(activity);
     } catch (error) {
       logger.error('Error creating activity', { error, complaintId: req.params.id });
@@ -178,7 +231,17 @@ export class ComplaintController {
       }
 
       const { comment } = req.body;
+      const complaintId = req.params.id;
       const activity = await this.complaintService.updateActivity(req.params.activityId, comment);
+      
+      // ส่ง SSE event ไปยังผู้ใช้ที่กำลังดู complaint นี้
+      sendToComplaintWatchers(complaintId, {
+        type: 'activity_updated',
+        complaintId,
+        action: 'updated',
+        activity,
+      });
+      
       res.json(activity);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Internal Server Error';
@@ -201,7 +264,25 @@ export class ComplaintController {
         return;
       }
 
-      await this.complaintService.deleteActivity(req.params.activityId);
+      const complaintId = req.params.id;
+      const activityId = req.params.activityId;
+      
+      // ดึง activity ก่อนลบเพื่อส่งข้อมูลไปใน SSE event
+      const activity = await prisma.complaintActivity.findUnique({
+        where: { id: activityId },
+      });
+      
+      await this.complaintService.deleteActivity(activityId);
+      
+      // ส่ง SSE event ไปยังผู้ใช้ที่กำลังดู complaint นี้
+      sendToComplaintWatchers(complaintId, {
+        type: 'activity_updated',
+        complaintId,
+        action: 'deleted',
+        activityId,
+        activity,
+      });
+      
       res.json({ message: 'ลบสำเร็จ' });
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Internal Server Error';
@@ -225,11 +306,21 @@ export class ComplaintController {
       }
 
       const { note } = req.body;
+      const complaintId = req.params.id;
       const activity = await this.complaintService.createInternalNote(
-        req.params.id,
+        complaintId,
         note,
         req.user.id
       );
+      
+      // ส่ง SSE event ไปยังผู้ใช้ที่กำลังดู complaint นี้
+      sendToComplaintWatchers(complaintId, {
+        type: 'activity_updated',
+        complaintId,
+        action: 'created',
+        activity,
+      });
+      
       res.status(201).json(activity);
     } catch (error) {
       logger.error('Error creating internal note', { error, complaintId: req.params.id });
@@ -248,12 +339,22 @@ export class ComplaintController {
       }
 
       const { priority, reason } = req.body;
+      const complaintId = req.params.id;
       const complaint = await this.complaintService.updatePriority(
-        req.params.id,
+        complaintId,
         priority,
         req.user.id,
         reason
       );
+      
+      // ส่ง SSE event ไปยังผู้ใช้ที่กำลังดู complaint นี้
+      sendToComplaintWatchers(complaintId, {
+        type: 'activity_updated',
+        complaintId,
+        action: 'priority_updated',
+        complaint,
+      });
+      
       res.json(complaint);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Internal Server Error';

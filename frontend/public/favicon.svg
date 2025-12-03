@@ -1,24 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <defs>
-    <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" style="stop-color:#1A73E8;stop-opacity:1" />
-      <stop offset="50%" style="stop-color:#36D1F9;stop-opacity:1" />
-      <stop offset="100%" style="stop-color:#6366F1;stop-opacity:1" />
-    </linearGradient>
-  </defs>
+  <!-- White background -->
+  <rect width="100" height="100" fill="#FFFFFF" rx="8"/>
   
-  <!-- Background Circle -->
-  <circle cx="50" cy="50" r="48" fill="url(#grad1)"/>
-  
-  <!-- Document/Report Icon -->
-  <path d="M30 25 L30 75 L70 75 L70 45 L55 45 L55 25 Z" fill="white" opacity="0.9"/>
-  <path d="M55 25 L55 45 L70 45" fill="none" stroke="url(#grad1)" stroke-width="2" opacity="0.3"/>
-  
-  <!-- Checkmark/Check Icon -->
-  <path d="M40 50 L45 55 L55 42" fill="none" stroke="#1A73E8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-  
-  <!-- Notification Dot -->
-  <circle cx="65" cy="30" r="6" fill="#FF6B6B"/>
-  <circle cx="65" cy="30" r="4" fill="white"/>
+  <!-- Blue S/Hexagon logo - Stylized S shape -->
+  <g transform="translate(50, 50)">
+    <!-- Top chevron segment (angled right) -->
+    <path d="M -18,-12 L -6,-22 L 6,-22 L 18,-12 L 12,-6 L -12,-6 Z" 
+          fill="#4A90E2"/>
+    
+    <!-- Middle horizontal bar (open on right) -->
+    <path d="M -18,-6 L 12,-6 L 12,6 L -18,6 Z" 
+          fill="#4A90E2"/>
+    
+    <!-- Bottom chevron segment (angled right) -->
+    <path d="M -18,6 L -6,16 L 6,16 L 18,6 L 12,-6 L -12,-6 Z" 
+          fill="#4A90E2"/>
+  </g>
 </svg>
-

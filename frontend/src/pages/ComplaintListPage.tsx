@@ -1,6 +1,6 @@
 import { MobileLayout } from '../components/layout/MobileLayout';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { getComplaints } from '../api/complaintApi';
 import { ComplaintListItem } from '../components/lists/ComplaintListItem';
 import { useAuth } from '../hooks/useAuth';
@@ -37,6 +37,7 @@ export const ComplaintListPage = () => {
   const [loading, setLoading] = useState(true);
   const [readIds, setReadIds] = useState<Set<string>>(getReadIds(user?.id || null));
   const [showExportModal, setShowExportModal] = useState(false);
+  const mailboxCardsRef = useRef<HTMLDivElement>(null);
   
   const filterStatus = searchParams.get('status') || null;
   const filterType = searchParams.get('type') || null; // 'new', 'unread', 'all'
@@ -59,6 +60,25 @@ export const ComplaintListPage = () => {
       setReadIds(getReadIds(user.id));
     }
   }, [searchParams, user]);
+
+  // Prevent scroll jump when filter changes to avoid navbar animation issues
+  useEffect(() => {
+    if (filterStatus || filterType) {
+      // Save current scroll position
+      const currentScroll = window.pageYOffset;
+      
+      // Use requestAnimationFrame to ensure DOM is updated
+      requestAnimationFrame(() => {
+        // Restore scroll position immediately to prevent navbar from being pulled down
+        if (Math.abs(window.pageYOffset - currentScroll) > 10) {
+          window.scrollTo({
+            top: currentScroll,
+            behavior: 'auto' // Use instant scroll to prevent animation issues
+          });
+        }
+      });
+    }
+  }, [filterStatus, filterType]);
 
   const loadComplaints = async () => {
     if (!user) {
@@ -348,7 +368,7 @@ export const ComplaintListPage = () => {
         )}
 
         {/* Mailbox Cards - Modern Grid Layout */}
-        <section className="glass rounded-3xl p-5 sm:p-6">
+        <section ref={mailboxCardsRef} className="glass rounded-3xl p-5 sm:p-6">
           <h2 className="text-lg font-bold mb-4" style={{ color: '#0A2342' }}>หมวดหมู่</h2>
           <div className="grid grid-cols-2 gap-3">
             <MailboxCard 

@@ -40,23 +40,35 @@ export function useNotificationSSE() {
         if (data.type === 'new_notification') {
           const notification = data.notification as Notification;
           
-          // อัพเดท cache ของ notifications list
-          queryClient.setQueryData(['notifications'], (old: any) => {
-            if (!old) return old;
-            return {
-              ...old,
-              items: [notification, ...(old.items || [])],
-              unreadCount: (old.unreadCount || 0) + 1,
-            };
-          });
+          // ตรวจสอบว่า notification ยังไม่ถูกเพิ่มใน cache
+          const currentData = queryClient.getQueryData<any>(['notifications']);
+          const existingIndex = currentData?.items?.findIndex((item: Notification) => item.id === notification.id);
           
-          // อัพเดท unread count
-          queryClient.setQueryData(['notifications', 'unread-count'], (old: number | undefined) => {
-            return (old || 0) + 1;
-          });
+          if (existingIndex === undefined || existingIndex < 0) {
+            // ยังไม่มี notification นี้ใน cache - เพิ่มเข้าไป (optimistic update)
+            queryClient.setQueryData(['notifications'], (old: any) => {
+              if (!old) return old;
+              return {
+                ...old,
+                items: [notification, ...(old.items || [])],
+                unreadCount: (old.unreadCount || 0) + 1,
+              };
+            });
+            
+            // อัพเดท unread count (optimistic update)
+            queryClient.setQueryData(['notifications', 'unread-count'], (old: number | undefined) => {
+              return (old || 0) + 1;
+            });
+          }
           
-          // Invalidate เพื่อให้ refetch ข้อมูลใหม่
-          queryClient.invalidateQueries({ queryKey: ['notifications'] });
+          // Refetch เพื่อให้ได้ข้อมูลที่ถูกต้องจาก server
+          // ใช้ Promise.all เพื่อให้ refetch ทั้งสองพร้อมกัน
+          Promise.all([
+            queryClient.refetchQueries({ queryKey: ['notifications'] }),
+            queryClient.refetchQueries({ queryKey: ['notifications', 'unread-count'] })
+          ]).catch((error) => {
+            console.error('Error refetching notifications:', error);
+          });
         } else if (data.type === 'connected') {
           console.log('SSE connected');
         }

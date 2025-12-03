@@ -28,7 +28,8 @@ dotenv.config();
 const app = express();
 
 // Trust proxy - Required when behind nginx reverse proxy
-app.set('trust proxy', true);
+// Use 1 to trust first proxy (nginx) only, not all proxies
+app.set('trust proxy', 1);
 
 // CORS configuration
 const corsOptions = {

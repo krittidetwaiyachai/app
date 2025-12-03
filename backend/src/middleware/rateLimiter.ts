@@ -8,6 +8,10 @@ export const apiLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   skipSuccessfulRequests: false,
+  // Trust proxy but validate X-Forwarded-For header
+  validate: {
+    trustProxy: false, // Disable automatic trust proxy validation
+  },
 });
 
 // Lenient rate limiter for GET requests (categories, complaints list)
@@ -28,6 +32,10 @@ export const authLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   skipSuccessfulRequests: true, // Don't count successful requests
+  // Trust proxy but validate X-Forwarded-For header
+  validate: {
+    trustProxy: false, // Disable automatic trust proxy validation
+  },
 });
 
 // Rate limiter for complaint creation

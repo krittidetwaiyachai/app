@@ -8,6 +8,7 @@ import { formatDueDate, getSLAStatus, getRemainingHours, formatSLAHours } from '
 import { useState, useRef, useEffect } from 'react';
 import { queryClient } from '../store/queryClient';
 import { useAuth } from '../hooks/useAuth';
+import { useComplaintSSE } from '../hooks/useComplaintSSE';
 import { ImageGallery } from '../components/ui/ImageGallery';
 import { MapContainer, TileLayer, Marker } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -33,13 +34,23 @@ export const ComplaintDetailPage = () => {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
+  // ตรวจสอบว่าเป็น mobile หรือไม่
+  const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+    navigator.userAgent
+  ) || window.innerWidth < 768;
+
   const { data, isLoading } = useQuery({
     queryKey: ['complaint', id],
     queryFn: () => getComplaint(id || ''),
     enabled: !!id,
     refetchOnMount: true,
     refetchOnWindowFocus: true,
+    // Polling เป็น fallback - บน mobile ใช้ 5 วินาที, desktop ใช้ 10 วินาที
+    refetchInterval: isMobile ? 5000 : 10000,
   });
+
+  // ใช้ SSE สำหรับรับอัพเดท comments แบบ real-time
+  useComplaintSSE(id);
 
   // Mark complaint as read when viewing
   useEffect(() => {

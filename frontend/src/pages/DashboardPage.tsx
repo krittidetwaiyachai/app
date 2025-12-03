@@ -149,59 +149,10 @@ export const DashboardPage = () => {
                 </div>
               </div>
             )}
-
-            {/* MD Blocks - Status Cards (2x2 Grid) */}
-            <div className="grid grid-cols-2 gap-3 lg:col-span-12">
-              <div className="bg-white rounded-2xl p-4 border border-slate-200/50">
-                <h3 className="text-sm font-semibold mb-2" style={{ color: '#0A2342' }}>ใหม่</h3>
-                <div className="text-4xl font-bold mb-2" style={{ color: '#1A73E8' }}>
-                  {loading ? '...' : summary.new}
-                </div>
-                <div className="text-xs" style={{ color: 'rgba(10, 35, 66, 0.7)' }}>
-                  <span>เรื่องร้องเรียนใหม่</span>
-                </div>
-              </div>
-
-              <div className="bg-white rounded-2xl p-4 border border-slate-200/50">
-                <h3 className="text-sm font-semibold mb-2" style={{ color: '#0A2342' }}>กำลังดำเนินการ</h3>
-                <div className="text-4xl font-bold mb-2" style={{ color: '#1A73E8' }}>
-                  {loading ? '...' : summary.inProgress}
-                </div>
-                <div className="text-xs" style={{ color: 'rgba(10, 35, 66, 0.7)' }}>
-                  <span>กำลังดำเนินการ</span>
-                </div>
-              </div>
-
-              <div className="bg-white rounded-2xl p-4 border border-slate-200/50">
-                <h3 className="text-sm font-semibold mb-2" style={{ color: '#0A2342' }}>แก้ไขแล้ว</h3>
-                <div className="text-4xl font-bold mb-2" style={{ color: '#1A73E8' }}>
-                  {loading ? '...' : summary.resolved}
-                </div>
-                <div className="text-xs" style={{ color: 'rgba(10, 35, 66, 0.7)' }}>
-                  <span>แก้ไขแล้ว</span>
-                </div>
-              </div>
-
-              <div className={`rounded-2xl p-4 border-2 ${
-                overdueCount > 0 ? 'bg-red-50 border-red-300' : 'bg-white border-slate-200/50'
-              }`}>
-                <h3 className="text-sm font-semibold mb-2" style={{ color: '#0A2342' }}>
-                  {overdueCount > 0 ? '⚠️ เกินกำหนด' : 'ปิดแล้ว'}
-                </h3>
-                <div className={`text-4xl font-bold mb-2 ${
-                  overdueCount > 0 ? 'text-red-600' : 'text-[#1A73E8]'
-                }`}>
-                  {loading ? '...' : overdueCount > 0 ? overdueCount : summary.closed}
-                </div>
-                <div className="text-xs" style={{ color: 'rgba(10, 35, 66, 0.7)' }}>
-                  <span>{overdueCount > 0 ? 'เกินกำหนด SLA' : 'ปิดแล้ว'}</span>
-                </div>
-              </div>
-            </div>
           </div>
 
-          {/* Advanced Analytics - สำหรับ ADMIN/OFFICER */}
-          {(user?.role === 'ADMIN' || user?.role === 'OFFICER') && (
+          {/* Advanced Analytics - สำหรับ ADMIN เท่านั้น */}
+          {user?.role === 'ADMIN' && (
             <div className="mb-6">
               <div className="flex items-center justify-between mb-4">
                 <div className="text-xs font-bold uppercase tracking-wider" style={{ color: 'rgba(10, 35, 66, 0.7)' }}>
